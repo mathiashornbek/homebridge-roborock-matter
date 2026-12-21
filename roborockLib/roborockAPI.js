@@ -2817,7 +2817,11 @@ class Roborock {
 
     return (
       autoEmptyDockTypes.has(dockType) ||
-      this.hasVacuumFeature(duid, "isDustCollectionSettingSupported")
+      this.hasVacuumFeature(duid, "isDustCollectionSettingSupported") ||
+      // A Q10 reports no dock type; it pushes its auto-empty setting
+      // (dpDustSwitch) only when its dock can empty (b01Q10Adapter).
+      (this.b01Family(duid) === b01Q7Adapter.B01_FAMILY.Q10 &&
+        this.getLastKnownLiveStatus(duid)?.auto_dust_collection !== undefined)
     );
   }
 
@@ -7324,9 +7328,15 @@ class Roborock {
       if (Object.keys(v1Status).length === 0) {
         return;
       }
+      const couldEmpty = this.supportsDustCollection(duid);
       this.rememberB01LiveStatus(duid, v1Status);
       if (this.deviceNotify) {
         this.deviceNotify("CloudMessage", { duid, payload: [v1Status] });
+        // The Empty Bin switch is decided at start, before the first push
+        // says whether the dock can empty: decide it again once it has.
+        if (!couldEmpty && this.supportsDustCollection(duid)) {
+          this.deviceNotify("DeviceCapabilities", { duid });
+        }
       }
       return;
     }

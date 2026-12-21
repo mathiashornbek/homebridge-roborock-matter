@@ -44,6 +44,7 @@ const b01Q7Adapter = require("./b01Q7Adapter");
  * listed; the upstream enum is far longer.
  */
 const B01_Q10_DP = {
+  DUST_SWITCH: 37,
   FAULT: 90,
   COMMON: 101,
   REQUEST_DPS: 102,
@@ -354,7 +355,8 @@ function translateQ10StatusToV1State(rawStatus) {
  * @param {Record<string, unknown>} dps
  * @returns {{state?: number, charge_status?: number, battery?: number,
  *            fan_power?: number, matter_clean_type?: number,
- *            error_code?: number, in_cleaning?: number}}
+ *            error_code?: number, in_cleaning?: number,
+ *            auto_dust_collection?: number}}
  */
 function mapDpsToV1(dps) {
   /** @type {Record<string, unknown>} */
@@ -378,6 +380,15 @@ function mapDpsToV1(dps) {
       if (state !== 22) {
         v1.charge_status = state === 8 ? 1 : 0;
       }
+    }
+  }
+  // dpDustSwitch is the auto-empty setting of the dock ("empty after every
+  // clean"). Only a robot with an auto-empty dock has one; its value is the
+  // setting, not the capability, so off still means the dock can empty.
+  if (has(B01_Q10_DP.DUST_SWITCH)) {
+    const autoDust = Number(flat[String(B01_Q10_DP.DUST_SWITCH)]);
+    if (Number.isFinite(autoDust)) {
+      v1.auto_dust_collection = autoDust;
     }
   }
   if (has(B01_Q10_DP.BATTERY)) {
