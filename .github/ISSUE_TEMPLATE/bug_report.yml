@@ -27,14 +27,14 @@ body:
     id: plugin-version
     attributes:
       label: Plugin version
-      placeholder: 1.4.17
+      placeholder: 3.43.0
     validations:
       required: false
   - type: input
     id: homebridge-version
     attributes:
       label: Homebridge version
-      placeholder: 1.11.x or 2.0.0-beta.x
+      placeholder: 2.6.0
     validations:
       required: false
   - type: textarea

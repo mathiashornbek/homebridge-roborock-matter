@@ -18,6 +18,7 @@ openspec/
 !.github/workflows/**
 !.github/ISSUE_TEMPLATE/
 !.github/ISSUE_TEMPLATE/**
+!.github/FUNDING.yml
 !.github/scripts/
 !.github/scripts/**
 .gemini/
