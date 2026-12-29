@@ -184,6 +184,35 @@ describe("the settings page's code login", () => {
     return handlers;
   }
 
+  test("a login that cannot be saved says that it was accepted, and what to do", async () => {
+    jest.useRealTimers();
+    const fs = require("fs");
+    const folder = fs.mkdtempSync(
+      require("path").join(require("os").tmpdir(), "ui-")
+    );
+    const handlers = uiServer(folder);
+    const write = jest.spyOn(fs, "writeFileSync").mockImplementation(() => {
+      throw Object.assign(new Error("ENOSPC: no space left on device"), {
+        code: "ENOSPC",
+      });
+    });
+    const complain = jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      // The client id is written first; a folder that has one gets past it.
+      write.mockImplementationOnce(() => undefined);
+      const result = await handlers.get("/auth/verify-2fa-code")({
+        email: cloud.config.email,
+        code: cloud.config.pin,
+        baseURL: cloud.url,
+      });
+      expect(result.ok).toBe(false);
+      expect(result.message).toMatch(/accepted the login.*ENOSPC/);
+    } finally {
+      write.mockRestore();
+      complain.mockRestore();
+    }
+  });
+
   test("takes the country from the server and the agreement version for it", async () => {
     jest.useRealTimers();
     const handlers = uiServer(

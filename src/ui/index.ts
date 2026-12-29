@@ -269,7 +269,18 @@ class RoborockUiServer {
     }
 
     if (loginResult && loginResult.code === 200 && loginResult.data) {
-      const encrypted = encryptSession(loginResult.data, this.getStoragePath());
+      let encrypted: string;
+      try {
+        encrypted = encryptSession(loginResult.data, this.getStoragePath());
+      } catch (error: any) {
+        // Roborock said yes; the disk did not. Each new try counts against
+        // Roborock's sign-in limits, so say which of the two it was.
+        console.error("Saving the login failed:", error?.message || error);
+        return {
+          ok: false,
+          message: `Roborock accepted the login, but it could not be saved in the Homebridge storage folder (${error?.message || error}). Free some space or check the folder's permissions before you try again.`,
+        };
+      }
       return {
         ok: true,
         message: successMessage,
@@ -930,7 +941,9 @@ class RoborockUiServer {
     const receivedDevices = Array.isArray(homeData.receivedDevices)
       ? homeData.receivedDevices
       : [];
-    return [...devices, ...receivedDevices];
+    return [...devices, ...receivedDevices].filter(
+      (device) => device !== null && typeof device === "object"
+    );
   }
 
   private firstNonEmptyString(values: unknown[]): string | null {
