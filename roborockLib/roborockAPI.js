@@ -3977,8 +3977,10 @@ class Roborock {
           const profileKey = `No dedicated poll profile for model '${robotModel}'; using ${featureList ? "capability-derived" : "generic"} polls (carpet=${carpetSupported ? "yes" : "no"}, water-box probe=${waterBoxProbe ? "yes" : "no, the Q7/B01 dialect has no such request"}). Requests the robot reports as unsupported are disabled automatically.`;
           if (!this.loggedPollProfiles.has(profileKey)) {
             this.loggedPollProfiles.add(profileKey);
-            this.log.info(
-              `${profileKey} First seen on ${this.describeDevice(duid)}. If states look wrong for this model, please open a model report issue on GitHub.`
+            // At debug: it works, and a line that ends in "please open an
+            // issue" on every start of a healthy robot reads as a fault.
+            this.log.debug(
+              `${profileKey} First seen on ${this.describeDevice(duid)}.`
             );
           }
           if (carpetSupported) {
@@ -6454,9 +6456,7 @@ class Roborock {
       this._b01RoomRefreshFailures.delete(duid);
       this._b01RoomRefreshAt.set(duid, Date.now());
       await this.setB01RoomCache(duid, rooms);
-      this.log.info(
-        `B01 rooms for ${this.describeDevice(duid)}: ${rooms.length ? rooms.map((room) => `${room.roomName || "?"} (${room.roomId})`).join(", ") : "none reported"}.`
-      );
+      this.announceB01Rooms(duid, rooms);
       return rooms;
     } catch (error) {
       this._b01RoomRefreshFailures.set(duid, {
@@ -6620,10 +6620,29 @@ class Roborock {
     }
     await this.setB01RoomCache(duid, rooms);
     if (options.announce) {
-      this.log.info(
-        `B01 rooms for ${this.describeDevice(duid)}: ${rooms.length ? rooms.map((room) => `${room.roomName || "?"} (${room.roomId})`).join(", ") : "none reported"}.`
-      );
+      this.announceB01Rooms(duid, rooms);
     }
+  }
+
+  /**
+   * The robot's rooms at info when they are new to this run or have changed.
+   * A Q7's are read again every few hours, and the same list 13 times in two
+   * days told nobody anything.
+   * @param {string} duid
+   * @param {Array<{roomId: number, roomName?: string}>} rooms
+   */
+  announceB01Rooms(duid, rooms) {
+    this._announcedB01Rooms = this._announcedB01Rooms ?? new Map();
+    const names = rooms
+      .map((room) => `${room.roomName || "?"} (${room.roomId})`)
+      .join(", ");
+    const line = `B01 rooms for ${this.describeDevice(duid)}: ${names || "none reported"}.`;
+    if (this._announcedB01Rooms.get(duid) === names) {
+      this.log.debug(line);
+      return;
+    }
+    this._announcedB01Rooms.set(duid, names);
+    this.log.info(line);
   }
 
   /**
@@ -6877,7 +6896,8 @@ class Roborock {
           const pose = savedMap.pose
             ? `, its pose ${formatMapCoordinate(savedMap.pose.x)},${formatMapCoordinate(savedMap.pose.y)}${savedMap.pose.update !== undefined ? ` (update flag ${savedMap.pose.update})` : ""}`
             : "";
-          this.log.info(
+          // At debug: it is usually over within seconds.
+          this.log.debug(
             `Live room for ${this.describeDevice(duid)}: no live map (map type 0) has arrived from the robot in the last ${B01_LIVE_FRAME_FRESH_MS / 1000}s of this run, and the map it returns on request is a saved map (map type ${savedMap.mapType}${pose}) that carries no live position, so no room is reported until the robot pushes one.`
           );
         }

@@ -114,13 +114,13 @@ describe("capability-derived poll profile for unknown models", () => {
     expect(polled).not.toContain("get_carpet_clean_mode");
     expect(polled).toContain("get_water_box_custom_mode");
     // The chosen profile is announced exactly once.
-    const profileLogs = api.log.info.mock.calls.filter(([msg]) =>
+    const profileLogs = api.log.debug.mock.calls.filter(([msg]) =>
       String(msg).includes("No dedicated poll profile")
     );
     expect(profileLogs).toHaveLength(1);
 
     await api.updateDataMinimumData("duid-x", robot, "roborock.vacuum.a999");
-    const profileLogsAfter = api.log.info.mock.calls.filter(([msg]) =>
+    const profileLogsAfter = api.log.debug.mock.calls.filter(([msg]) =>
       String(msg).includes("No dedicated poll profile")
     );
     expect(profileLogsAfter).toHaveLength(1);

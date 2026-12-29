@@ -144,7 +144,7 @@ describe("periodic polling respects the robot's dialect", () => {
 
   test("the profile announcement stops promising a water-box probe on B01", async () => {
     const { api } = await polledMethods({ protocolVersion: "B01" });
-    const [line] = api.log.info.mock.calls
+    const [line] = api.log.debug.mock.calls
       .map(([message]) => String(message))
       .filter((message) => message.includes("No dedicated poll profile"));
 

@@ -128,7 +128,7 @@ describe("a map request is settled only by the saved map it asked for", () => {
     );
     // The remaining line names the map type, so one clean settles which kind
     // of frame this robot returns on request.
-    const line = robots.log.info.mock.calls
+    const line = robots.log.debug.mock.calls
       .map(([message]) => String(message))
       .find((message) => message.includes("saved map"));
     expect(line).toMatch(/map type 1/);
