@@ -1203,6 +1203,8 @@ export default class RoborockMatterVacuumAccessory {
   // unreadable right now" while suction levels are announced; cleared by an
   // explicit Apple Home selection so the user's choice always wins.
   private lastResolvedFanPowerCleanMode: number | null = null;
+  /** What the robot was doing before it began to head home; see getCurrentCleanMode. */
+  private cleanModeOfThisRun: number | null = null;
   // The base clean TYPE this plugin applied for the run in progress, held
   // until the robot's own report agrees with it once. A robot that has just
   // acknowledged "water off" keeps reporting the old water level for a while,
@@ -1943,10 +1945,7 @@ export default class RoborockMatterVacuumAccessory {
   private isVacuumOnlyModeChosen(): boolean {
     const operationalState = this.getOperationalState();
     const inCleaningRun = this.isInCleaningRunMode(operationalState);
-    const windingDown =
-      inCleaningRun &&
-      operationalState !== RVC_OPERATIONAL_STATE.RUNNING &&
-      operationalState !== RVC_OPERATIONAL_STATE.PAUSED;
+    const windingDown = this.isWindingDown(operationalState);
 
     if (inCleaningRun && !windingDown) {
       const liveCleanType = this.getLiveCleanType();
@@ -2673,6 +2672,7 @@ export default class RoborockMatterVacuumAccessory {
     // said what they want, and an unreadable fan power must fall back to their
     // choice rather than to what the robot said before it.
     this.lastResolvedFanPowerCleanMode = null;
+    this.cleanModeOfThisRun = null;
     this.appliedCleanTypePin = null;
 
     const operationalState = this.getOperationalState();
@@ -3721,7 +3721,44 @@ export default class RoborockMatterVacuumAccessory {
     return liveType !== null;
   }
 
+  /**
+   * The clean mode to show. While the robot works it is what the robot is
+   * doing; on its way home, and through the dock's own jobs, it stays what it
+   * was. The derivation is frozen then (see `windingDown`), and used to fall
+   * back to the selection in Apple Home: a run started from the Roborock app
+   * went from Vacuum + Mop to Vacuum on the drive home and to Max Vacuum in
+   * the dock, three modes for one clean (29 Dec 2026, the maintainer's Q7).
+   */
   private getCurrentCleanMode(): number {
+    const operationalState = this.getOperationalState();
+    const cleanMode = this.deriveCleanMode();
+    if (!this.isInCleaningRunMode(operationalState)) {
+      this.cleanModeOfThisRun = null;
+    } else if (!this.isWindingDown(operationalState)) {
+      this.cleanModeOfThisRun = cleanMode;
+    } else if (
+      !this.selectedCleanModeNeedsApply &&
+      this.cleanModeOfThisRun !== null &&
+      this.isSupportedCleanMode(this.cleanModeOfThisRun)
+    ) {
+      return this.cleanModeOfThisRun;
+    }
+    return cleanMode;
+  }
+
+  /**
+   * Everything that counts as part of a run except running or paused: driving
+   * home, emptying the bin, washing the mop, updating the map.
+   */
+  private isWindingDown(operationalState: number): boolean {
+    return (
+      this.isInCleaningRunMode(operationalState) &&
+      operationalState !== RVC_OPERATIONAL_STATE.RUNNING &&
+      operationalState !== RVC_OPERATIONAL_STATE.PAUSED
+    );
+  }
+
+  private deriveCleanMode(): number {
     let selected = this.isSupportedCleanMode(this.selectedCleanMode)
       ? this.selectedCleanMode
       : CLEAN_MODE_VACUUM;
@@ -3786,10 +3823,7 @@ export default class RoborockMatterVacuumAccessory {
     // actually running or paused IS the wind-down: driving home, emptying the
     // bin, washing the mop, updating the map. During those the fan power and
     // water box belong to the dock's business, not to what the user asked for.
-    const windingDown =
-      inCleaningRun &&
-      operationalState !== RVC_OPERATIONAL_STATE.RUNNING &&
-      operationalState !== RVC_OPERATIONAL_STATE.PAUSED;
+    const windingDown = this.isWindingDown(operationalState);
 
     if (!this.selectedCleanModeNeedsApply && inCleaningRun && !windingDown) {
       const liveCleanType = this.getLiveCleanType();
