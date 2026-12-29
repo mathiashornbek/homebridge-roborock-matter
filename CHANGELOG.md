@@ -2,7 +2,7 @@
 
 Entries before 3.39.0 are short summaries. The full notes for every release are on the [GitHub releases page](https://github.com/mathiashornbek/homebridge-roborock-matter/releases) and in the git history of this file.
 
-## 3.43.2-beta.1
+## 3.43.2
 
 - **A restart no longer makes a docked Q7 leave its dock in Apple Home.** 3.43.1 was meant to fix this and did not. Roborock's account kept an old state for the robot ("idle") while it was charging, and that was shown until the robot itself answered. Only the robot's own word counts now, for the tile and for the "docked" sensor.
 
