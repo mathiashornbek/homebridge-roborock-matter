@@ -2,6 +2,38 @@
 
 Entries before 3.39.0 are short summaries. The full notes for every release are on the [GitHub releases page](https://github.com/mathiashornbek/homebridge-roborock-matter/releases) and in the git history of this file.
 
+## 3.43.0
+
+**The Roborock cloud no longer goes quiet every three hours, live rooms work in large homes, and you decide how much the plugin writes in the log.** Needs Homebridge 2.5 or newer.
+
+### Fixed
+
+- **Cloud requests that timed out every three hours** ([#31](https://github.com/mathiashornbek/homebridge-roborock-matter/pull/31), @pponce; [#24](https://github.com/mathiashornbek/homebridge-roborock-matter/issues/24), [#27](https://github.com/mathiashornbek/homebridge-roborock-matter/issues/27), [#66](https://github.com/mathiashornbek/homebridge-roborock-matter/issues/66)). Roborock's cloud stops answering a connection a little over three hours after it was made, while the connection still looks fine. The plugin now renews it at three hours, when no request is under way. On my own server that ran for five weeks with three robots: the three failed requests every 3 h 18 min are gone. It is on for everyone, and can be turned off under Advanced troubleshooting. If you saved the settings page in 3.43.0-beta.1 with it off, it stays off until you turn it on.
+- **Live rooms in large homes.** A map over 64 kB does not fit in one message, so the robot sends it in parts. The plugin only read the last part and took it for somebody else's, so the map request "timed out" and Apple Home showed no room. The parts are now put together, on classic robots and the Q7, the way python-roborock does it.
+- **The right room on the right floor** ([#63](https://github.com/mathiashornbek/homebridge-roborock-matter/pull/63), @alxscms). Roborock reuses room numbers on every floor, and the first match won: cleaning the living room downstairs showed "Hallway" upstairs.
+- **A power cut, a full disk or a read-only SD card.** Files were emptied before they were written, so a power cut at the wrong moment could cost the saved login. A disk that took no more writes froze every tile as it was. Files are now replaced in one step, and the robots keep updating whatever the disk says.
+- **"Matter accessory … can not be saved to the cache"** on Homebridge 2.6, after choosing rooms in Apple Home.
+- **The robot beeped twice** when Apple Home stopped identifying it early ([#67](https://github.com/mathiashornbek/homebridge-roborock-matter/issues/67), reported by @bwp91).
+- **Schedule switches** kept adding old schedules to Homebridge's accessory cache ([#62](https://github.com/mathiashornbek/homebridge-roborock-matter/pull/62), @pponce).
+- **Fewer lines that look like faults.** An unknown code from a robot that is cleaning or charging normally, a room list that has not changed, and a request given up just after the robot came back are now only in the debug log.
+
+### New
+
+- **Choose what to write in the log** ([#56](https://github.com/mathiashornbek/homebridge-roborock-matter/issues/56)): everything, warnings and errors, or only errors (`logLevel`).
+- **Charging Problem sensor** ([#64](https://github.com/mathiashornbek/homebridge-roborock-matter/issues/64)): closed when the robot parked badly, the dock has no power, or the robot could not get back to it.
+- **Per-robot hidden clean modes** ([#57](https://github.com/mathiashornbek/homebridge-roborock-matter/pull/57), @guineapigarmy). `matterHiddenCleanModes` applied to every robot, so a Q5 Max+ sold vacuum-only could only lose Mop and Vacuum + Mop if every other robot lost them too. The new `devices` setting gives a robot its own list, and the settings page has a row per robot.
+- **SmartPlan in Apple Home** ([#45](https://github.com/mathiashornbek/homebridge-roborock-matter/pull/45), @alexandercaley), on robots that have it. Off until you turn on `enableSmartPlanCleanMode`.
+- **Empty Bin** on a Q10 with an auto-empty dock ([#68](https://github.com/mathiashornbek/homebridge-roborock-matter/pull/68), @kasparek-net) and on a Saros 10R.
+- Robots with an arm: sorting, dancing and retracting the arm no longer make Apple Home think the clean has ended.
+
+### Changed
+
+- **Homebridge 2.5 or newer, and Node 22.12, 24 or 26** ([#55](https://github.com/mathiashornbek/homebridge-roborock-matter/issues/55), @n0rt0nthec4t). The robots reach Apple Home over Matter, which Homebridge 1.x does not have, and 2.1 to 2.5 fixed a good deal in it.
+- **Schedule switches show what Roborock has confirmed** ([#38](https://github.com/mathiashornbek/homebridge-roborock-matter/pull/38), @pponce). A switch moves at once and goes back if Roborock refuses. When no answer comes, the log says the outcome is unknown and the plugin looks again, instead of calling it a failure.
+- **Find and Routine switches answer at once** ([#39](https://github.com/mathiashornbek/homebridge-roborock-matter/pull/39), @pponce), and a Routine pressed twice runs once.
+- Find gets more time over the cloud, and status reads no longer overlap ([#53](https://github.com/mathiashornbek/homebridge-roborock-matter/pull/53), [#54](https://github.com/mathiashornbek/homebridge-roborock-matter/pull/54), @pponce).
+- Releases are published without a stored npm token, with provenance: npm shows which commit and workflow a version was built from.
+
 ## 3.42.0
 
 **Cloud requests wait until the MQTT session can carry their reply, and a robot that drops off the network is one warning instead of four.** Both changes ran as 3.42.0-beta.1 and beta.2 on my own server with three robots from 14 to 18 November before this release.
