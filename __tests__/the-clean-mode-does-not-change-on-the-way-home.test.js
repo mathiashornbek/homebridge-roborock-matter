@@ -45,6 +45,52 @@ test.each([
   }
 );
 
+test("the robot resets fan and water before it says it is on its way", async () => {
+  // Stueetage, 29 Dec 2026, 22:07:29: Turbo (5), then 2, then 0, in a second.
+  const TURBO = 5;
+  const robot = await createRealApiVacuum();
+  const clock = jest.spyOn(Date, "now");
+  const at = (seconds) =>
+    clock.mockReturnValue(1_800_000_000_000 + seconds * 1000);
+  at(0);
+  await robot.localReply({ ...cleaning, fan_power: 103, water_box_mode: 200 });
+  expect(mode(robot)).toBe(TURBO);
+
+  at(120);
+  await robot.localReply({ ...cleaning, fan_power: 102, water_box_mode: 202 });
+  at(121);
+  await robot.localReply({ ...driving, fan_power: 102, water_box_mode: 202 });
+  expect(mode(robot)).toBe(TURBO);
+  at(160);
+  await robot.localReply({ ...washing, fan_power: 102, water_box_mode: 200 });
+  expect(mode(robot)).toBe(TURBO);
+  clock.mockRestore();
+});
+
+test("Return to Dock from Apple Home keeps the mode through that reset", async () => {
+  const robot = await createRealApiVacuum();
+  await robot.localReply({ ...cleaning, fan_power: 103, water_box_mode: 200 });
+  await robot.accessory.handlers.rvcOperationalState.goHome();
+  await robot.settle();
+  await robot.localReply({ ...cleaning, fan_power: 102, water_box_mode: 202 });
+  expect(mode(robot)).toBe(5);
+});
+
+test("a mode changed in the Roborock app during the clean is kept on the way home", async () => {
+  const robot = await createRealApiVacuum();
+  const clock = jest.spyOn(Date, "now");
+  const at = (seconds) =>
+    clock.mockReturnValue(1_800_000_000_000 + seconds * 1000);
+  at(0);
+  await robot.localReply({ ...cleaning, fan_power: 103, water_box_mode: 200 });
+  at(60);
+  await robot.localReply({ ...cleaning, fan_power: 102, water_box_mode: 202 });
+  at(300);
+  await robot.localReply({ ...driving, fan_power: 102, water_box_mode: 200 });
+  expect(mode(robot)).toBe(VACUUM_AND_MOP);
+  clock.mockRestore();
+});
+
 test("a mode picked in Apple Home on the way home is shown at once", async () => {
   const robot = await createRealApiVacuum();
   await robot.localReply({ ...cleaning, fan_power: 104, water_box_mode: 200 });

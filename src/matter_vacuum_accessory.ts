@@ -622,6 +622,9 @@ function isRoborockMoppingOnTheFloor(state: number | null): boolean {
   );
 }
 
+/** How long before it says so a robot that heads home resets fan and water. */
+const CLEAN_MODE_RESET_BEFORE_RETURN_MS = 5_000;
+
 /** Roborock state 10: a run paused where the robot stands. */
 const ROBOROCK_STATE_PAUSED = 10;
 
@@ -1204,7 +1207,12 @@ export default class RoborockMatterVacuumAccessory {
   // explicit Apple Home selection so the user's choice always wins.
   private lastResolvedFanPowerCleanMode: number | null = null;
   /** What the robot was doing before it began to head home; see getCurrentCleanMode. */
-  private cleanModeOfThisRun: number | null = null;
+  private cleanModeOfThisRun: {
+    mode: number;
+    since: number;
+    /** The mode before it, until the robot is on its way home. */
+    before: number | null;
+  } | null = null;
   // The base clean TYPE this plugin applied for the run in progress, held
   // until the robot's own report agrees with it once. A robot that has just
   // acknowledged "water off" keeps reporting the old water level for a while,
@@ -3742,16 +3750,50 @@ export default class RoborockMatterVacuumAccessory {
     const cleanMode = this.deriveCleanMode();
     if (!this.isInCleaningRunMode(operationalState)) {
       this.cleanModeOfThisRun = null;
-    } else if (!this.isWindingDown(operationalState)) {
-      this.cleanModeOfThisRun = cleanMode;
-    } else if (
-      !this.selectedCleanModeNeedsApply &&
-      this.cleanModeOfThisRun !== null &&
-      this.isSupportedCleanMode(this.cleanModeOfThisRun)
-    ) {
-      return this.cleanModeOfThisRun;
+      return cleanMode;
     }
-    return cleanMode;
+
+    const run = this.cleanModeOfThisRun;
+    if (
+      !this.isWindingDown(operationalState) &&
+      !this.isWindingDown(this.getOptimisticOperationalState())
+    ) {
+      if (run === null || run.mode !== cleanMode) {
+        this.cleanModeOfThisRun = {
+          mode: cleanMode,
+          since: Date.now(),
+          before: run?.mode ?? null,
+        };
+      }
+      return cleanMode;
+    }
+
+    if (run === null || this.selectedCleanModeNeedsApply) {
+      return cleanMode;
+    }
+    // Sent home, the robot resets its fan and water first and says it is on
+    // its way a second later (measured on the maintainer's S8 Pro Ultra, 29
+    // Dec 2026: Turbo, Vacuum + Mop, Vacuum). A mode it changed to just before
+    // it turned round was that reset, not a change of mode.
+    if (
+      run.before !== null &&
+      Date.now() - run.since < CLEAN_MODE_RESET_BEFORE_RETURN_MS
+    ) {
+      run.mode = run.before;
+    }
+    run.before = null;
+    return this.isSupportedCleanMode(run.mode) ? run.mode : cleanMode;
+  }
+
+  /** What a command from Apple Home has just set in motion, or -1. */
+  private getOptimisticOperationalState(): number {
+    const cluster = this.optimisticClusters?.rvcOperationalState as
+      | Record<string, unknown>
+      | undefined;
+    return Date.now() < this.optimisticExpiresAt &&
+      typeof cluster?.operationalState === "number"
+      ? cluster.operationalState
+      : -1;
   }
 
   /**
