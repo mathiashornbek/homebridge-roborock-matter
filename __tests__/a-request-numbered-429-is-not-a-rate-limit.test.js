@@ -62,7 +62,7 @@ describe("a timeout is not a rate limit because of a number in its text", () => 
 
   test("429 cloud messages since startup", async () => {
     const error = await cloudTimeout({ receivedBefore: 429 });
-    expect(error.message).toMatch(/\(429 cloud message\(s\) since startup\)/);
+    expect(error.message).toMatch(/\(429 cloud message\(s\) since startup;/);
     expect(isDefiniteScheduleThrottle(error)).toBe(false);
   });
 });
