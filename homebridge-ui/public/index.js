@@ -286,10 +286,10 @@ async function loadConfig() {
     );
     if (elements.enableMqttSessionRecovery)
       elements.enableMqttSessionRecovery.checked =
-        config.enableMqttSessionRecovery === true;
+        config.enableMqttSessionRecovery !== false;
     if (elements.enableMqttPreventiveRefresh)
       elements.enableMqttPreventiveRefresh.checked =
-        config.enableMqttPreventiveRefresh === true;
+        config.enableMqttPreventiveRefresh !== false;
     if (elements.mqttPreventiveRefreshMinutes)
       elements.mqttPreventiveRefreshMinutes.value = String(
         normalizeMqttPreventiveRefreshMinutes(
@@ -302,8 +302,8 @@ async function loadConfig() {
       config.debugMode ||
         config.preferCloudForMatterCommands ||
         config.enableLocalServerFastRefresh ||
-        config.enableMqttSessionRecovery ||
-        config.enableMqttPreventiveRefresh ||
+        config.enableMqttSessionRecovery === false ||
+        config.enableMqttPreventiveRefresh === false ||
         config.cloudOnlyMode
     );
     elements.transientWarningThrottleHours.value =

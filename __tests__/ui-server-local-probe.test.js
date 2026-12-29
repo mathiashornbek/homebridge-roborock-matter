@@ -231,13 +231,20 @@ describe("UI Server Local Probe - TCP Connection Testing", () => {
 
   test("handles timeout properly and cleans up socket", async () => {
     // This test verifies that even on timeout, socket is properly destroyed
-    const port = 12345;
-
+    // The connect is held back rather than sent to an address that should not
+    // answer: some networks refuse 192.0.2.1 at once (#63), and this test then
+    // failed on them.
+    const connect = jest
+      .spyOn(net.Socket.prototype, "connect")
+      .mockImplementation(function () {
+        return this;
+      });
     try {
-      await probeTcp("192.0.2.1", port, 500);
-      fail("Expected probe to timeout");
-    } catch (error) {
-      expect(error.message).toContain("Timed out");
+      await expect(probeTcp("192.0.2.1", 12345, 50)).rejects.toThrow(
+        "Timed out"
+      );
+    } finally {
+      connect.mockRestore();
     }
 
     // After timeout, subsequent operations should work normally

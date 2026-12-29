@@ -1207,7 +1207,7 @@ export default class RoborockMatterVacuumAccessory {
   } | null = null;
   private lastVacuumFanPower: number | null = null;
   private lastWaterBoxMode: number | null = null;
-  private readonly reportedUnmappedErrorCodes = new Set<number>();
+  private readonly reportedUnmappedErrorCodes = new Set<string>();
   // Clusters already named as missing from the registered endpoint.
   private readonly reportedClustersMissingFromEndpoint = new Set<string>();
   private returnToDockRetryPending = false;
@@ -2024,14 +2024,28 @@ export default class RoborockMatterVacuumAccessory {
    * nothing and risked the guarantee.
    */
   private reportUnmappedErrorCode(errorCode: number): void {
-    if (this.reportedUnmappedErrorCodes.has(errorCode)) {
+    const robotState = this.getNumberStatus("state");
+    // A robot that is working or resting at its dock is not in trouble: the
+    // maintainer's Q7 sends 2108 and 2110 as it starts a clean, and finishes
+    // it every time. The number is kept for whoever turns on debug; only a
+    // robot that is NOT going about its business asks for a report. Once for
+    // each of the two, so a code first seen at rest is still asked about when
+    // a robot later stands still with it.
+    const operationalState = this.getOperationalState();
+    const inTrouble =
+      operationalState === RVC_OPERATIONAL_STATE.ERROR ||
+      operationalState === RVC_OPERATIONAL_STATE.STOPPED ||
+      operationalState === RVC_OPERATIONAL_STATE.PAUSED;
+    const key = `${errorCode}:${inTrouble}`;
+    if (this.reportedUnmappedErrorCodes.has(key)) {
       return;
     }
-    this.reportedUnmappedErrorCodes.add(errorCode);
-    const robotState = this.getNumberStatus("state");
-    this.platform.log.info(
+    this.reportedUnmappedErrorCodes.add(key);
+    const say = inTrouble ? this.platform.log.info : this.platform.log.debug;
+    say.call(
+      this.platform.log,
       `${this.getVacuumName()} reports error_code ${errorCode} while its state is ` +
-        `${robotState ?? "unknown"} (Matter operationalState ${this.getOperationalState()}), ` +
+        `${robotState ?? "unknown"} (Matter operationalState ${operationalState}), ` +
         "which this plugin has no mapping for. " +
         "Nothing is published to Apple Home for it, because an unrecognised code is as likely to be " +
         "informational as it is to be a fault. If the robot really is in trouble right now, please report " +
@@ -2116,6 +2130,40 @@ export default class RoborockMatterVacuumAccessory {
       this.matterStateHeartbeatTimer = null;
     }
     this.clearOptimisticState();
+    // Homebridge saves its Matter cache at shutdown.
+    this.detachClustersFromMatterStore();
+  }
+
+  /**
+   * Replace values Homebridge cannot save with plain copies.
+   *
+   * After a room selection, Homebridge puts matter.js's own live list of the
+   * selected areas in accessory.clusters (ServiceAreaBehavior.js,
+   * syncServiceAreaStateToCache), which is this same object. That list is a
+   * Proxy, and structuredClone refuses it, so the robot could no longer be
+   * saved to the Matter cache: "can not be saved to the cache: [object Array]
+   * could not be cloned", measured on Homebridge 2.6.0 on 28 Dec 2026 and
+   * reproduced against its real MatterServer. A copy of the same numbers can
+   * be saved.
+   */
+  private detachClustersFromMatterStore(): void {
+    const clusters = this.accessory.clusters as
+      | Record<string, Record<string, unknown> | undefined>
+      | undefined;
+    for (const attributes of Object.values(clusters ?? {})) {
+      for (const [attribute, value] of Object.entries(attributes ?? {})) {
+        if (value === null || typeof value !== "object") {
+          continue;
+        }
+        try {
+          structuredClone(value);
+        } catch {
+          (attributes as Record<string, unknown>)[attribute] = JSON.parse(
+            JSON.stringify(value)
+          );
+        }
+      }
+    }
   }
 
   scheduleMatterStateRefresh(reason: string, delayMs = 0): void {
@@ -2346,7 +2394,13 @@ export default class RoborockMatterVacuumAccessory {
   private buildHandlers(): Record<string, Record<string, unknown>> {
     const handlers: Record<string, Record<string, unknown>> = {
       identify: {
-        identify: async () => {
+        identify: async (request?: { identifyTime?: number }) => {
+          // identifyTime 0 ends an identify. Homebridge 2.6 also passes that
+          // on when a controller stops one early, and the robot beeped a
+          // second time (#67, reported by Homebridge's own maintainer).
+          if (request?.identifyTime === 0) {
+            return;
+          }
           await this.identifyVacuum();
         },
       },
@@ -3140,6 +3194,7 @@ export default class RoborockMatterVacuumAccessory {
       if (readsBack) {
         await afterDeferredMatterWrites();
       }
+      this.detachClustersFromMatterStore();
       if (failures.length === clusterEntries.length) {
         throw failures[0];
       }

@@ -1,15 +1,15 @@
-# Opt-in MQTT session recreation
+# MQTT session recreation
 
-Optional MQTT session recreation adds correlated-silence recovery and preventive
+MQTT session recreation, on by default since 3.43.0, adds correlated-silence recovery and preventive
 refresh to the plugin's default recovery. Each replacement uses a fresh client
 with a random id.
 
-`enableMqttSessionRecovery` defaults to false. Enable it in advanced plugin
-settings or config.json and restart the child bridge to participate in this
-experimental release. Leaving it absent preserves 3.40's default recovery: three consecutive V1
-cloud timeouts with the same link up restart MQTT at most once every thirty
-minutes. B01 traffic does not reset that streak. Ordinary reconnections use
-3.40's 10-second, growing backoff and a fresh client with a new random id.
+`enableMqttSessionRecovery` defaults to true. Turn it off in the advanced plugin
+settings or with `false` in config.json and restart the child bridge to get
+3.42's recovery instead: three consecutive V1 cloud timeouts with the same link
+up restart MQTT at most once every thirty minutes. B01 traffic does not reset
+that streak. Ordinary reconnections use a 10-second, growing backoff and a fresh
+client with a new random id in both cases.
 
 With recovery enabled, the measured multi-robot silence can
 recreate the account's MQTT client. Upstream's baseline remains active (including
@@ -26,7 +26,7 @@ B01 map reads, reject with an unknown outcome and are never replayed. Schedule
 write reconciliation is independent of this lifecycle.
 
 Recreation is single-flight. Forced client teardown is bounded at two seconds;
-the experimental replacement opens immediately using upstream's client factory,
+the replacement opens immediately using upstream's client factory,
 and connection plus subscription readiness is bounded at twenty seconds. Successful
 attempts have a one-minute minimum interval; failures back off from one to fifteen
 minutes. Both silence policies additionally share upstream's thirty-minute
@@ -41,13 +41,15 @@ waits and prevents another client from being created. Retired client callbacks
 cannot change readiness or process messages. Readiness observes actual SUBACK
 packets on each fresh client; successful empty subscribe
 callbacks leave readiness unchanged. The real mqtt.js loopback-broker regression
-runs with experimental recovery both off and on.
+runs with recovery both off and on.
 
-## Preventive refresh: separate and off by default
+## Preventive refresh
 
-`enableMqttPreventiveRefresh` defaults to false and is available in the collapsible
-Advanced troubleshooting section of the plugin config UI. It requires
-experimental session recovery to be enabled. Restart the child bridge after
+Roborock's broker stops delivering replies a little over three hours after a
+connection is made (measured at 3 h 10 min to 3 h 18 min) while the link still
+looks up. `enableMqttPreventiveRefresh` renews the session before that. It
+defaults to true, needs session recovery to be on, and is in the Advanced
+troubleshooting section of the plugin config UI. Restart the child bridge after
 changing either option or the refresh interval.
 
 `mqttPreventiveRefreshMinutes` sets the session age before preventive refresh,
@@ -82,7 +84,7 @@ or an active request made recreation unnecessary), or `stopped` during teardown.
 Suppressed attempts do not replace the last actual attempt's reason/result.
 Snapshots are emitted when an attempt begins and finishes, including failed
 attempts. Diagnostics change neither trigger policy nor retry timing.
-With experimental recovery disabled, the object is `{ enabled: false }`; it does
+With recovery disabled, the object is `{ enabled: false }`; it does
 not claim that upstream's separate default cloud-silence rule is disabled.
 
 The ordinary startup watchdog and connection error/closed/recovered logs

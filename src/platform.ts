@@ -203,11 +203,15 @@ export default class RoborockPlatform implements DynamicPlatformPlugin {
         this.platformConfig.enableLiveRoomTracking !== false,
       cloudOnlyMode: Boolean(this.platformConfig.cloudOnlyMode),
       enableMqttPreventiveRefresh:
-        this.platformConfig.enableMqttPreventiveRefresh === true,
+        this.platformConfig.enableMqttPreventiveRefresh !== false,
       mqttPreventiveRefreshMinutes:
         this.platformConfig.mqttPreventiveRefreshMinutes,
+      // On unless turned off. Roborock's broker stops delivering replies about
+      // 3 h 10 min after a connection is made, while the link still looks up
+      // (#24, #27). Renewing it at 3 hours removed that on two setups: 5 weeks
+      // on the maintainer's three robots, and Marrand's setup in #24.
       enableMqttSessionRecovery:
-        this.platformConfig.enableMqttSessionRecovery === true,
+        this.platformConfig.enableMqttSessionRecovery !== false,
       log: this.log,
       userData: decryptedSession,
       storagePath: storagePath,

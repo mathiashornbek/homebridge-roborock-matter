@@ -321,20 +321,20 @@
         "default": false
       },
       "enableMqttSessionRecovery": {
-        "title": "Enable experimental MQTT session recovery",
-        "description": "Adds correlated-silence recovery and bounded session recreation. Off by default. Commands are not replayed. Restart the child bridge after changing this setting.",
+        "title": "Repair a Cloud Connection That Has Gone Quiet",
+        "description": "Opens a fresh connection to the Roborock cloud when the current one looks up but no longer answers. On by default. A command that was under way is not repeated. Restart the child bridge after changing this setting.",
         "type": "boolean",
-        "default": false
+        "default": true
       },
       "enableMqttPreventiveRefresh": {
-        "title": "Enable preventive MQTT refresh",
-        "description": "Refreshes the MQTT session at the configured interval when no cloud requests are outstanding. Requires experimental MQTT session recovery. Off by default. Restart the child bridge after changing this setting.",
+        "title": "Renew the Cloud Connection Before It Goes Quiet",
+        "description": "Roborock's cloud stops answering a connection after a little over three hours. This renews it before that, when no cloud request is under way. On by default; needs the setting above. Restart the child bridge after changing this setting.",
         "type": "boolean",
-        "default": false
+        "default": true
       },
       "mqttPreventiveRefreshMinutes": {
-        "title": "Preventive refresh interval (minutes)",
-        "description": "Session age before a preventive refresh. Enter whole minutes, at least 1. Default: 180 minutes (3 hours). Requires preventive MQTT refresh and experimental session recovery. Restart the child bridge after changing this setting.",
+        "title": "Renewal Interval (Minutes)",
+        "description": "How old the cloud connection gets before it is renewed. Whole minutes, at least 1. Default: 180 (3 hours). Restart the child bridge after changing this setting.",
         "type": "integer",
         "minimum": 1,
         "default": 180

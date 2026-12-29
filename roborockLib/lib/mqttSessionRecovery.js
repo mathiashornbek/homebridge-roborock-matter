@@ -6,7 +6,8 @@ const SILENCE_COOLDOWN_MS = 30 * 60_000;
 const READY_TIMEOUT_MS = 20_000;
 const DRAIN_MS = 500;
 
-// Opt-in lifecycle only. Observations and breaker policy remain usable without it.
+// On by default since 3.43.0 (src/platform.ts), and possible to turn off.
+// Observations and breaker policy remain usable without it.
 class MqttSessionRecovery {
   constructor(connector) {
     this.connector = connector;
@@ -252,7 +253,7 @@ class MqttSessionRecovery {
       this.readyAt = null;
       await this.close(connector.client);
       if (this.stopped) return false;
-      // Retain the experimental immediate replacement, through upstream's
+      // Retain the immediate replacement, through upstream's
       // factory: a new random id and the same guarded connection listeners.
       connector.openClient();
       // The new client's SUBACK now owns readiness. Use the same gate as every
@@ -264,7 +265,13 @@ class MqttSessionRecovery {
       this.lastResult = "succeeded";
       this.failures = 0;
       this.nextAllowedAt = performance.now() + COOLDOWN_MS;
-      this.adapter.log.info(
+      // A renewal on schedule is routine, every three hours for everyone.
+      const say =
+        reason === "preventive"
+          ? this.adapter.log.debug
+          : this.adapter.log.info;
+      say.call(
+        this.adapter.log,
         `MQTT session recreation completed: reason=${reason}; generation=${connector.sessionDiagnostics.generation}; subscriptionAcknowledged=true; durationMs=${Math.round(performance.now() - startedAt)}.`
       );
       return true;

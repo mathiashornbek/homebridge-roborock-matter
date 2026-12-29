@@ -156,7 +156,7 @@ describe("a robot that stopped says what stopped it", () => {
 
     expect(cluster).not.toHaveProperty("operationalError");
     expect(
-      platform.log.info.mock.calls
+      platform.log.debug.mock.calls
         .map((call) => String(call[0]))
         .some(
           (line) =>
@@ -187,7 +187,7 @@ describe("a robot that stopped says what stopped it", () => {
         error_code: code,
       });
 
-      const named = platform.log.info.mock.calls
+      const named = platform.log.debug.mock.calls
         .map((call) => String(call[0]))
         .filter((line) => line.includes(`error_code ${code}`));
 
@@ -209,7 +209,7 @@ describe("a robot that stopped says what stopped it", () => {
     });
     await vacuum.updateMatterStateFromRoborock("test");
 
-    const reported = platform.log.info.mock.calls
+    const reported = platform.log.debug.mock.calls
       .map((call) => String(call[0]))
       .find((line) => line.includes("error_code 2110"));
     const published = publishLines(platform).at(-1);
@@ -236,10 +236,31 @@ describe("a robot that stopped says what stopped it", () => {
     await vacuum.updateMatterStateFromRoborock("test");
     await vacuum.updateMatterStateFromRoborock("test");
 
-    const named = platform.log.info.mock.calls
+    const named = platform.log.debug.mock.calls
       .map((call) => String(call[0]))
       .filter((line) => line.includes("error_code 2105"));
     expect(named).toHaveLength(1);
+  });
+
+  test("a robot that stands still with an unmapped code asks for a report, also when the code was first seen at rest", async () => {
+    const status = {
+      state: ROBOROCK_STATE_CHARGING,
+      battery: 100,
+      error_code: 2110,
+    };
+    const { vacuum, platform } = buildVacuum({ status });
+    const asked = () =>
+      platform.log.info.mock.calls
+        .map((call) => String(call[0]))
+        .filter((line) => line.includes("error_code 2110"));
+    await vacuum.updateMatterStateFromRoborock("test");
+    expect(asked()).toHaveLength(0);
+
+    status.state = 3; // idle, off its dock
+    await vacuum.updateMatterStateFromRoborock("test");
+    await vacuum.updateMatterStateFromRoborock("test");
+    expect(asked()).toHaveLength(1);
+    expect(asked()[0]).toContain("please report");
   });
 
   test("an unmapped code does not clear a fault the tank is still carrying", async () => {

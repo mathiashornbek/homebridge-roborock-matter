@@ -7182,6 +7182,8 @@ class Roborock {
           (candidate) =>
             Number(candidate.segmentId) === segmentId &&
             (currentMapId === null ||
+              candidate.mapId === null ||
+              candidate.mapId === undefined ||
               Number(candidate.mapId) === Number(currentMapId))
         );
         const roomName = room?.name || `Room ${segmentId}`;
