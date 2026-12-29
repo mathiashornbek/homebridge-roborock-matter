@@ -55,7 +55,7 @@ const SILENCE_LINK_DELIVERING =
 const SILENCE_NOTHING_AT_ALL =
   " No Roborock message has reached the plugin from this robot since startup, and none arrived on an unrecognised topic either, so nothing is coming back over MQTT at all.";
 const SILENCE_NONE_WHILE_PENDING =
-  " No Roborock message reached the plugin from this robot while the request was pending (12 cloud message(s) since startup). That total counts cloud traffic only — replies over the local socket are never counted here — so a low number on a robot that usually answers locally is normal and is not evidence the link is failing.";
+  " No Roborock message reached the plugin from this robot while the request was pending (12 cloud message(s) since startup; replies over the local socket are not in that number, so a low one is normal).";
 
 describe("a network blip is not a silent robot", () => {
   test("a cloud timeout while MQTT was DOWN does not count", () => {

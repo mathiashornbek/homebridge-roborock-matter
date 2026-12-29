@@ -105,7 +105,7 @@ describe("a cloud timeout says whether the reply ever arrived", () => {
     await expect(
       handler.sendRequest("device-1", "get_status", [])
     ).rejects.toThrow(
-      /No Roborock message reached the plugin from this robot while the request was pending \(7 cloud message\(s\) since startup\)/
+      /No Roborock message reached the plugin from this robot while the request was pending \(7 cloud message\(s\) since startup;/
     );
   });
 
@@ -120,6 +120,18 @@ describe("a cloud timeout says whether the reply ever arrived", () => {
   // dropping ~95 % of replies; in fact the robot had been answering locally the
   // whole time and nothing was wrong. A diagnostic that exists to stop wrong
   // conclusions must not hand the reader a ratio that cannot be taken.
+  test("does not mention a local socket to the owner of a robot without one (#61)", async () => {
+    const handler = new messageQueueHandler(
+      createCloudAdapter({
+        getCloudMessageReceiptCount: jest.fn().mockReturnValue(8),
+        isB01Device: () => true,
+      })
+    );
+    await expect(
+      handler.sendRequest("device-1", "get_status", [])
+    ).rejects.toThrow(/8 cloud message\(s\) since startup\)\./);
+  });
+
   test("says the total counts cloud traffic only, so a locally-answering robot does not read as a dead link", async () => {
     const adapter = createCloudAdapter({
       getCloudMessageReceiptCount: jest.fn().mockReturnValue(8),
@@ -134,8 +146,9 @@ describe("a cloud timeout says whether the reply ever arrived", () => {
 
     expect(error).toBeInstanceOf(Error);
     expect(error.message).toMatch(/8 cloud message\(s\) since startup/);
-    expect(error.message).toMatch(/counts cloud traffic only/);
-    expect(error.message).toMatch(/local socket/);
+    expect(error.message).toMatch(
+      /replies over the local socket are not in that number/
+    );
     // The point is the absence of an unqualified figure, not the presence of a
     // caveat next to one: a reader who stops at the parenthesis must not be
     // able to read the old bare total out of it.

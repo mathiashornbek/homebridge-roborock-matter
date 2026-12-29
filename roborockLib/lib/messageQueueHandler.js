@@ -153,8 +153,12 @@ function describeCloudSilence(adapter, duid, receiptsAtSend) {
   // poll had issued hundreds of requests, all answered locally. Read as a
   // like-for-like ratio that says a 95 % dead link; read correctly it says
   // nothing is wrong. Say what the number counts so the comparison is not
-  // available to make.
-  return ` No Roborock message reached the plugin from this robot while the request was pending (${total} cloud message(s) since startup). That total counts cloud traffic only — replies over the local socket are never counted here — so a low number on a robot that usually answers locally is normal and is not evidence the link is failing.`;
+  // available to make — but not to a robot that has no local socket, whose
+  // owner is only led astray by it (#61).
+  const hasLan = !(
+    adapter.isB01Device?.(duid) || adapter.isCloudOnlyModeEnabled?.()
+  );
+  return ` No Roborock message reached the plugin from this robot while the request was pending (${total} cloud message(s) since startup${hasLan ? "; replies over the local socket are not in that number, so a low one is normal" : ""}).`;
 }
 
 /**
@@ -301,6 +305,8 @@ function errorText(error) {
  * @property {MessageBuilder} message
  * @property {() => number} getRequestId
  * @property {Map<number, PendingRequest>} pendingRequests
+ * @property {(duid: string) => boolean} [isB01Device]
+ * @property {() => boolean} [isCloudOnlyModeEnabled]
  * @property {(callback: () => void, timeout: number) => ReturnType<typeof setTimeout>} setTimeout
  * @property {(timeout: ReturnType<typeof setTimeout>) => void} clearTimeout
  * @property {LoggerLike} log
