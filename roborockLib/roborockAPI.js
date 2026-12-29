@@ -448,6 +448,34 @@ const SERVICE_AREA_ROOM_MAP_REFRESH_TTL_MS = 6 * 60 * 60 * 1000;
 // MAX_BACKOFF_INTERVAL). Every login counts against Roborock's sign-in limits.
 const AUTH_FAILURE_BACKOFF_MS = 6 * 60 * 60 * 1000;
 
+/**
+ * The account's home as the rest of the plugin reads it: every list a list,
+ * and nothing in it but objects. Roborock always sends them all; a self-hosted
+ * server need not, and one missing `receivedDevices` or `schema` was a
+ * TypeError in every read of a robot's status.
+ *
+ * @param {any} homedata
+ * @returns {Record<string, any>}
+ */
+function normalizeHomeData(homedata) {
+  const isObject = (/** @type {unknown} */ value) =>
+    value !== null && typeof value === "object" && !Array.isArray(value);
+  const objects = (/** @type {unknown} */ list) =>
+    Array.isArray(list) ? list.filter(isObject) : [];
+  const home = isObject(homedata) ? homedata : {};
+  return {
+    ...home,
+    devices: objects(home.devices),
+    receivedDevices: objects(home.receivedDevices),
+    products: objects(home.products).map((product) =>
+      Array.isArray(product.schema) && product.schema.every(isObject)
+        ? product
+        : { ...product, schema: objects(product.schema) }
+    ),
+    rooms: objects(home.rooms),
+  };
+}
+
 class Roborock {
   constructor(options) {
     this.bInited = false;
@@ -1006,7 +1034,7 @@ class Roborock {
         return this._homeDataParsed;
       }
 
-      const parsed = JSON.parse(homedata.val);
+      const parsed = normalizeHomeData(JSON.parse(homedata.val));
       this._homeDataParseKey = homedata.val;
       this._homeDataParsed = parsed;
       return parsed;
@@ -4450,7 +4478,7 @@ class Roborock {
    *   robot names added, removed and renamed relative to the previous list
    */
   async applyHomeData(homedata, { refresh = false } = {}) {
-    homedata = this.keepRobotsNotYetGone(homedata, refresh);
+    homedata = this.keepRobotsNotYetGone(normalizeHomeData(homedata), refresh);
     const before = new Map(
       this.normalizeArray(this.devices).map((device) => [
         device.duid,
