@@ -23,12 +23,17 @@
 
 /** @typedef {"lan" | "presence" | "both-silent"} EpisodeCause */
 
+// The longest an ordinary request waits for its reply.
+const REPLY_WAIT_MS = 10_000;
+
 class UnreachableEpisodes {
   /** @param {() => number} [now] */
   constructor(now = () => Date.now()) {
     this.now = now;
     /** @type {Map<string, {since: number, causes: Set<EpisodeCause>}>} */
     this.episodes = new Map();
+    /** @type {Map<string, number>} when each robot last came back */
+    this.closedAt = new Map();
   }
 
   /**
@@ -53,6 +58,23 @@ class UnreachableEpisodes {
   }
 
   /**
+   * Whether a failure told now belongs to an absence: one that is still going
+   * on, or one that ended while the request was waiting for its reply. A
+   * status read sent 5 s before the maintainer's a70 was back timed out 5 s
+   * after it, and was then a warning about a robot that was fine (29 Dec 2026).
+   *
+   * @param {string} duid
+   * @returns {boolean}
+   */
+  covers(duid) {
+    const closedAt = this.closedAt.get(String(duid));
+    return (
+      this.isOpen(duid) ||
+      (closedAt !== undefined && this.now() - closedAt < REPLY_WAIT_MS)
+    );
+  }
+
+  /**
    * The robot showed a sign of life.
    *
    * @param {string} duid
@@ -65,6 +87,7 @@ class UnreachableEpisodes {
       return null;
     }
     this.episodes.delete(key);
+    this.closedAt.set(key, this.now());
     return Math.max(0, this.now() - episode.since);
   }
 }

@@ -4869,7 +4869,8 @@ class Roborock {
         duid !== undefined &&
         typeof error === "object" &&
         error?.robotSilentOnBothTransports === true &&
-        this.unreachableEpisodes?.open(duid, "both-silent") === true
+        this.unreachableEpisodes?.covers(duid) === false &&
+        this.unreachableEpisodes.open(duid, "both-silent")
       ) {
         this.log.warn(
           `${this.describeDevice(duid)} answered ${attribute} neither on the LAN nor over the cloud, so it has probably dropped off the network (Wi-Fi, power or a restart). Until it answers again, the failures this causes are logged at debug; the hourly line counts them.`
@@ -4881,10 +4882,10 @@ class Roborock {
         transientErrorKind &&
         ROBOT_UNREACHABLE_KINDS.has(transientErrorKind) &&
         duid !== undefined &&
-        this.unreachableEpisodes?.isOpen(duid)
+        this.unreachableEpisodes?.covers(duid)
       ) {
         this.log.debug(
-          `${message} (${this.describeDevice(duid)} is off the network, which has already been reported.)`
+          `${message} (${this.describeDevice(duid)} is or was off the network, which has already been reported.)`
         );
         return;
       }

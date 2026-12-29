@@ -123,6 +123,30 @@ test("the 14 November sequence: LAN first, then cloud, presence and a refused re
   expect(debug).toMatch(/get_room_mapping/);
 });
 
+test("a read sent while the robot was gone, and given up after it is back, is not a warning of its own", async () => {
+  // 29 Dec 2026, 03:17: offline, back after 36 s, and 5 s later "Failed to
+  // execute get_status" for a read sent in between.
+  await rig.connect();
+  await jest.advanceTimersByTimeAsync(30_000);
+  rig.robot.vanish();
+  await jest.advanceTimersByTimeAsync(35_001);
+  const read = statusRead();
+  await jest.advanceTimersByTimeAsync(5_000);
+  rig.api.rr_mqtt_connector.notePresence(rig.duid, true);
+  await jest.advanceTimersByTimeAsync(5_001);
+  expect((await read).error).toBeDefined();
+
+  expect(lines("warn")).toEqual([expect.stringContaining("stopped answering")]);
+  expect(lines("debug").join("\n")).toMatch(/get_status/);
+
+  // A robot that goes quiet later is news again.
+  await jest.advanceTimersByTimeAsync(20_000);
+  const later = statusRead();
+  await jest.advanceTimersByTimeAsync(20_001);
+  expect((await later).error).toBeDefined();
+  expect(lines("warn").length).toBeGreaterThan(1);
+});
+
 test("the episode's length is measured from the first symptom", async () => {
   await rig.connect();
   await jest.advanceTimersByTimeAsync(30_000);
