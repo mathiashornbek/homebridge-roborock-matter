@@ -3229,6 +3229,14 @@ export default class RoborockMatterVacuumAccessory {
               this.rememberStoredCleanMode(changed.currentMode);
             }
           }
+          // What the Homebridge UI shows is this object, and Homebridge only
+          // updates it on a write. After a restart the store already holds the
+          // robot's mode, nothing is written, and the UI kept showing the mode
+          // the robot was registered with (Garage: 0 for 6, 29 Dec 2026).
+          const shown = this.accessory.clusters?.[cluster];
+          if (shown && typeof shown === "object") {
+            Object.assign(shown, attributes);
+          }
         } catch (error) {
           failures.push(error);
           this.platform.log.debug(

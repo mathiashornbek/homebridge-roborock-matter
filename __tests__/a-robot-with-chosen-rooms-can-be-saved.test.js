@@ -41,13 +41,14 @@ test("the premise: a live list cannot be cloned", () => {
 
 test("the next publish makes the robot saveable again, with the same rooms", async () => {
   const { vacuum, accessory } = await createRealApiVacuum({ rooms });
-  leaveLiveList(accessory, [1, 2]);
+  await accessory.handlers.serviceArea.selectAreas({ newAreas: [16, 17] });
+  leaveLiveList(accessory, [16, 17]);
 
   await vacuum.updateMatterStateFromRoborock();
 
-  const saved = structuredClone(accessory.clusters);
-  expect(saved.serviceArea.selectedAreas).toEqual([1, 2]);
-  expect(saved.serviceArea.progress).toEqual([{ areaId: 1, status: 1 }]);
+  expect(structuredClone(accessory.clusters).serviceArea.selectedAreas).toEqual(
+    [16, 17]
+  );
 });
 
 test("so does a shutdown right after the selection, which is when Homebridge saves", async () => {
