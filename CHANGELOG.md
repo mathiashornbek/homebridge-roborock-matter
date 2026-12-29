@@ -2,6 +2,12 @@
 
 Entries before 3.39.0 are short summaries. The full notes for every release are on the [GitHub releases page](https://github.com/mathiashornbek/homebridge-roborock-matter/releases) and in the git history of this file.
 
+## 3.43.1
+
+- **The last flicker at a restart.** In 3.43.0 a Q7 in its dock could still be shown as ready for a moment when Homebridge started: Roborock's account said it was on its charger, but not what it was doing, and that was taken as an answer. The robot now has to say it itself.
+
+3,052 tests. The new case fails on 3.43.0.
+
 ## 3.43.0
 
 **The Roborock cloud no longer goes quiet every three hours, live rooms work in large homes, and you decide how much the plugin writes in the log.** Needs Homebridge 2.5 or newer.

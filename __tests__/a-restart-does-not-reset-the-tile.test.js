@@ -20,9 +20,9 @@ afterEach(() => {
 const DOCKED = 66;
 const MAX = 6;
 
-const restarted = () =>
+const restarted = (homeData = { battery: 100 }) =>
   createRealApiVacuum({
-    homeData: { battery: 100 },
+    homeData,
     platformConfig: { enableMatterChargingDockedStates: true },
     // What the last run left: Matter keeps the modes, the plugin the rest.
     persistedMatterState: { rvcCleanMode: { currentMode: MAX } },
@@ -34,25 +34,35 @@ const tile = (robot) => [
   robot.store.read("rvcCleanMode", "currentMode"),
 ];
 
-test("the tile stays as it was until the robot speaks, and then follows it", async () => {
-  const robot = await restarted();
+test.each([
+  ["says nothing of the robot", { battery: 100 }],
+  // What the Q7 in the garage had at 22:37:55.
+  [
+    "knows only that it is on its charger",
+    { battery: 100, state: 0, charge_status: 1 },
+  ],
+])(
+  "the account %s: the tile stays as it was until the robot speaks, and then follows it",
+  async (_name, homeData) => {
+    const robot = await restarted(homeData);
 
-  await robot.vacuum.notifyDeviceUpdater("RoomMapping", {});
-  await robot.vacuum.notifyDeviceUpdater("HomeData", {});
-  expect(tile(robot)).toEqual([DOCKED, MAX]);
+    await robot.vacuum.notifyDeviceUpdater("RoomMapping", {});
+    await robot.vacuum.notifyDeviceUpdater("HomeData", {});
+    expect(tile(robot)).toEqual([DOCKED, MAX]);
 
-  await robot.localReply({
-    msg_ver: 2,
-    state: 5,
-    battery: 90,
-    fan_power: 101,
-    water_box_mode: 200,
-    error_code: 0,
-    charge_status: 0,
-    in_cleaning: 1,
-  });
-  expect(tile(robot)).toEqual([1, 3]);
-});
+    await robot.localReply({
+      msg_ver: 2,
+      state: 5,
+      battery: 90,
+      fan_power: 101,
+      water_box_mode: 200,
+      error_code: 0,
+      charge_status: 0,
+      in_cleaning: 1,
+    });
+    expect(tile(robot)).toEqual([1, 3]);
+  }
+);
 
 test("only a robot that was in its dock is remembered as such", async () => {
   const robot = await createRealApiVacuum({

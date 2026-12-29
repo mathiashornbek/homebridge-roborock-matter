@@ -2118,6 +2118,16 @@ export default class RoborockMatterVacuumAccessory {
   }
 
   /**
+   * Whether the robot has said what it is doing. The account's copy of a Q7 can
+   * say that it is on its charger and give 0 for its state, which is no state;
+   * drawn from that alone the robot was Ready.
+   */
+  private hasReportedAState(): boolean {
+    const state = this.getNumberStatus("state");
+    return state !== null && state !== 0;
+  }
+
+  /**
    * Whether the robot has reported enough for a sensor to claim anything.
    *
    * State 0 is not a Roborock state — the enum starts at 1 and the mapping
@@ -2138,8 +2148,7 @@ export default class RoborockMatterVacuumAccessory {
       return true;
     }
 
-    const state = this.getNumberStatus("state");
-    return state !== null && state !== 0;
+    return this.hasReportedAState();
   }
 
   /**
@@ -2323,7 +2332,7 @@ export default class RoborockMatterVacuumAccessory {
   private async updateMatterStateOnceTheRobotHasSpoken(): Promise<void> {
     if (
       this.registered &&
-      !this.hasUsableRobotState() &&
+      !this.hasReportedAState() &&
       Date.now() - this.startedAt < FIRST_WORD_WAIT_MS
     ) {
       this.ensureMatterStateHeartbeat();
@@ -6032,7 +6041,7 @@ export default class RoborockMatterVacuumAccessory {
     const restingState = this.accessory.context?.restingState;
     if (
       cluster &&
-      !this.hasUsableRobotState() &&
+      !this.hasReportedAState() &&
       isRestingInTheDock(restingState)
     ) {
       return {
