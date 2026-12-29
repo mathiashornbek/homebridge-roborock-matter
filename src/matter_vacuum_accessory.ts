@@ -625,6 +625,14 @@ function isRoborockMoppingOnTheFloor(state: number | null): boolean {
 /** How long before it says so a robot that heads home resets fan and water. */
 const CLEAN_MODE_RESET_BEFORE_RETURN_MS = 5_000;
 
+/** Whether a Matter operational state is Charging or Docked. */
+function isRestingInTheDock(operationalState: unknown): boolean {
+  return (
+    operationalState === RVC_OPERATIONAL_STATE.CHARGING ||
+    operationalState === RVC_OPERATIONAL_STATE.DOCKED
+  );
+}
+
 /** Roborock state 10: a run paused where the robot stands. */
 const ROBOROCK_STATE_PAUSED = 10;
 
@@ -1064,6 +1072,8 @@ const PAUSED_STATE = 10;
 // actually drifted from the latest Roborock state (or a timed overlay, such
 // as the optimistic state after a command, expired).
 const MATTER_STATE_HEARTBEAT_INTERVAL_MS = 60 * 1000;
+/** How long after a start a robot that has said nothing is left as it was. */
+const FIRST_WORD_WAIT_MS = 30 * 1000;
 
 /** The optimistic overlay a start, area clean or resume lays over the tile. */
 function cleaningOptimisticState(): MatterClusterState {
@@ -1206,6 +1216,7 @@ export default class RoborockMatterVacuumAccessory {
   // unreadable right now" while suction levels are announced; cleared by an
   // explicit Apple Home selection so the user's choice always wins.
   private lastResolvedFanPowerCleanMode: number | null = null;
+  private readonly startedAt = Date.now();
   /** What the robot was doing before it began to head home; see getCurrentCleanMode. */
   private cleanModeOfThisRun: {
     mode: number;
@@ -2224,7 +2235,7 @@ export default class RoborockMatterVacuumAccessory {
     }
 
     const timer = scheduleTimer(() => {
-      void this.updateMatterStateFromRoborock().catch((error) => {
+      void this.updateMatterStateOnceTheRobotHasSpoken().catch((error) => {
         this.platform.log.warn(
           `Unable to refresh Matter state after ${reason} for ${this.getVacuumName()}: ${this.getErrorMessage(error)}`
         );
@@ -2287,7 +2298,7 @@ export default class RoborockMatterVacuumAccessory {
 
   async notifyDeviceUpdater(id: string, data: unknown): Promise<void> {
     if (id === "HomeData" || id === "RoomMapping") {
-      await this.updateMatterStateFromRoborock();
+      await this.updateMatterStateOnceTheRobotHasSpoken();
       return;
     }
 
@@ -2299,6 +2310,26 @@ export default class RoborockMatterVacuumAccessory {
 
       await this.updateMatterStateFromMessage(liveData);
     }
+  }
+
+  /**
+   * Publish on the account's word (home data, rooms, a registration) — but not
+   * before the robot itself has said anything. Publishing then turned a docked
+   * Q7 into Ready and Vacuum for a second at every restart, and back (29 Dec
+   * 2026). It was registered as it was before (asRegistrationDefaults), which
+   * is the better answer until it speaks; one that stays silent gets the defaults from the
+   * heartbeat.
+   */
+  private async updateMatterStateOnceTheRobotHasSpoken(): Promise<void> {
+    if (
+      this.registered &&
+      !this.hasUsableRobotState() &&
+      Date.now() - this.startedAt < FIRST_WORD_WAIT_MS
+    ) {
+      this.ensureMatterStateHeartbeat();
+      return;
+    }
+    await this.updateMatterStateFromRoborock();
   }
 
   async updateMatterStateFromRoborock(): Promise<void> {
@@ -3365,6 +3396,13 @@ export default class RoborockMatterVacuumAccessory {
     const currentMode = runMode?.currentMode;
     if (typeof currentMode === "number") {
       this.lastPublishedRunMode = currentMode;
+    }
+    // Kept for the next start, see asRegistrationDefaults.
+    const operationalState = snapshot.rvcOperationalState?.operationalState;
+    if (isRestingInTheDock(operationalState)) {
+      this.accessory.context.restingState = operationalState;
+    } else {
+      delete this.accessory.context.restingState;
     }
   }
 
@@ -5988,6 +6026,20 @@ export default class RoborockMatterVacuumAccessory {
     clusters: MatterClusterState
   ): MatterClusterState {
     const cluster = clusters.rvcOperationalState;
+    // Matter does not keep the operational state over a restart. A robot that
+    // was in its dock when Homebridge stopped, and has not spoken yet, is in
+    // its dock: starting it as Ready made it leave and return in Apple Home.
+    const restingState = this.accessory.context?.restingState;
+    if (
+      cluster &&
+      !this.hasUsableRobotState() &&
+      isRestingInTheDock(restingState)
+    ) {
+      return {
+        ...clusters,
+        rvcOperationalState: { ...cluster, operationalState: restingState },
+      };
+    }
     const errorStateId = (
       cluster?.operationalError as { errorStateId?: unknown } | undefined
     )?.errorStateId;
