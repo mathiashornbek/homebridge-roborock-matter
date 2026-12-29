@@ -68,6 +68,7 @@ const dockTypes = {
   7: "Empty Wash Fill Dry Dock (S8 Pro Ultra)",
   8: "Empty Wash Fill Dry Dock (Q Revo)",
   9: "Empty Wash Fill Dry Dock (Q Revo Pro)",
+  16: "Auto-Empty Dock (Shell 3S — Saros 10R)",
   // Upstream python-roborock calls 20 `k1s_dock`. It reached this project as a
   // diagnostics export from an a185 (Qrevo CurvX) owner in issue #6 — the
   // first dock code ever seen here above 9 — and he confirmed the auto-empty
@@ -1489,6 +1490,9 @@ class deviceFeatures {
       // granted. Wash and dry are unconfirmed on this dock, and the a104
       // suction level in issue #10 is what a capability granted on a table
       // alone costs. Add them here on an owner's word, not on a codename's.
+      // Shell 3S: a144 Saros 10R. python-roborock 7.35 starts and stops the
+      // emptying on a real one.
+      case 16:
       case 20:
         this.isDustCollectionSettingSupported();
         break;

@@ -25,7 +25,7 @@ const FIELD_REPORTED_AUTO_EMPTY_DOCK_TYPE = 20;
 // Codes upstream python-roborock names but no owner has reported to this
 // project. They must stay out of the auto-empty set until one does.
 const UPSTREAM_KNOWN_BUT_UNREPORTED_DOCK_TYPES = [
-  10, 11, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 24, 26,
+  10, 11, 13, 14, 15, 17, 18, 19, 21, 22, 23, 24, 26,
 ];
 
 function createLog() {
@@ -77,6 +77,11 @@ describe("a new dock type enters the auto-empty set on an owner's report", () =>
     expect(apiReportsDustCollection(FIELD_REPORTED_AUTO_EMPTY_DOCK_TYPE)).toBe(
       true
     );
+  });
+
+  test("so does the Saros 10R's 16, which python-roborock tried on a real one", () => {
+    expect(apiReportsDustCollection(16)).toBe(true);
+    expect(installsAutoEmptyCommand(16)).toBe(true);
   });
 
   test("dock_type 20 installs the auto-empty command on the command table", () => {

@@ -501,7 +501,7 @@ const DOCK_TYPES_WITHOUT_TANKS: ReadonlySet<number> = new Set([0, 1, 5]);
 const DOCK_TYPES_WITH_AUTOMATIC_REFILL: ReadonlySet<number> = new Set([
   2, 3, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26,
   27, 28, 29, 30, 31, 32, 33, 34, 35, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46,
-  49,
+  48, 49, 50,
 ]);
 
 /**
@@ -578,16 +578,20 @@ function afterDeferredMatterWrites(): Promise<void> {
 /**
  * Roborock states that say the robot is busy with something Matter has no
  * operational state for (python-roborock `RoborockStateCode`): 28 in a call,
- * 30 egg attack, 32 patrol, 33/34 attaching/detaching the mop. They keep the
+ * 30 egg attack, 32 patrol, 33/34 attaching/detaching the mop, and on the
+ * robots with an arm 37 dancing, 38 sorting items, 39 remote control to pick
+ * something up, 41 retracting the arm. They keep the
  * operational state the robot was last in (getRoborockOperationalState), the
  * way a dock chore keeps the run mode: DSimeone's a144 reports 33 with
  * `in_cleaning: 3` in the middle of a room clean (#22), and at an idle dock
  * after one.
  */
+const ROBOROCK_STATES_WITHOUT_A_MATTER_NAME: ReadonlySet<number> = new Set([
+  28, 30, 32, 33, 34, 37, 38, 39, 41,
+]);
+
 function isRoborockStateWithoutAMatterName(state: number): boolean {
-  return (
-    state === 28 || state === 30 || state === 32 || state === 33 || state === 34
-  );
+  return ROBOROCK_STATES_WITHOUT_A_MATTER_NAME.has(state);
 }
 
 /** python-roborock's mopping states: 6301-6309 on the floor, 6310 heading home to wash. */

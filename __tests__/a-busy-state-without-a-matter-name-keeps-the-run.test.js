@@ -14,7 +14,7 @@
  * `in_cleaning: 3` at the dock, in the middle of a room clean).
  *
  * The states that name an activity are mapped to it; the ones Matter has no
- * word for (28, 30, 32, 33, 34) keep the operational state the robot was last
+ * word for (28, 30, 32-34, 37-39, 41) keep the operational state the robot was last
  * in, the rule dock chores already follow for the run mode.
  */
 
@@ -69,6 +69,9 @@ describe("a busy state with no Matter name does not end the run", () => {
     ],
     ["33 attaching the mop", { state: 33, charge_status: 1 }, RUNNING],
     ["34 detaching the mop", { state: 34, charge_status: 1 }, RUNNING],
+    // Robots with an arm (G30 Space, Saros Z70), python-roborock 7.40.
+    ["38 sorting items", { state: 38, charge_status: 0 }, RUNNING],
+    ["41 retracting the arm", { state: 41, charge_status: 0 }, RUNNING],
   ])("mid-run %s", async (_label, frame, expectedState) => {
     const r = await robot();
     await r.localReply(clean({ state: 18, charge_status: 0 }));
