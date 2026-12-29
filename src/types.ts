@@ -103,6 +103,7 @@ export interface RoborockPlatformConfig extends PlatformConfig {
   email: string;
   password?: string;
   debugMode: boolean;
+  logLevel?: "info" | "warn" | "error";
   baseURL?: string;
   serverURL?: string;
   enableLocalServerFastRefresh?: boolean;

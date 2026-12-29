@@ -37,8 +37,8 @@
   "homepage": "https://github.com/mathiashornbek/homebridge-roborock-matter#readme",
   "main": "dist/index.js",
   "engines": {
-    "homebridge": "^2.0.0",
-    "node": "^22 || ^24 || ^26"
+    "homebridge": "^2.5.0",
+    "node": "^22.12.0 || ^24 || ^26"
   },
   "scripts": {
     "clean": "rimraf ./dist",

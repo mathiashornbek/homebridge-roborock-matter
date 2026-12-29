@@ -39,6 +39,8 @@ roborockLib/data/
 # tree referenced. They were excluded here rather than removed, which is how
 # they survived unnoticed: ignored by the package, invisible in review.
 __tests__/
+test-support/
+scripts/
 
 # Editor/repo metadata
 .gitattributes

@@ -10,9 +10,13 @@
 // range accepts is one CI runs the suite on, and the other way round.
 //
 // The plugin is Matter-only, and Matter arrived in Homebridge 2.0.0, so its
-// Homebridge range starts there (#55). Until 3.43.0 it still claimed 1.x,
-// where it installs without complaint and no robot appears in Apple Home,
+// Homebridge range cannot start lower (#55). Until 3.43.0 it still claimed
+// 1.x, where it installs without complaint and no robot appears in Apple Home,
 // and its Node range kept 18 and 20, which no Homebridge 2.x runs on.
+//
+// It starts at 2.5.0, with that release's own Node floor (22.12): 2.1 to 2.5
+// fixed Matter pairing, storage and accessory restore in Homebridge itself,
+// and a fault there looks like a fault here (n0rt0nthec4t in #55).
 
 const fs = require("fs");
 const path = require("path");
@@ -67,8 +71,8 @@ describe("the plugin's Node range", () => {
     expect(satisfies("27.0.0", pkg.engines.node)).toBe(false);
   });
 
-  test.each(["18.20.4", "20.15.1"])(
-    "does not accept Node %s, which no Homebridge 2.x runs on",
+  test.each(["18.20.4", "20.15.1", "22.11.0"])(
+    "does not accept Node %s, which Homebridge 2.5 does not run on",
     (version) => {
       expect(satisfies(version, pkg.engines.node)).toBe(false);
     }
@@ -80,15 +84,12 @@ describe("the plugin's Node range", () => {
 });
 
 describe("the plugin's Homebridge range (#55)", () => {
-  test.each(["2.0.0", "2.4.0", "2.5.0"])(
-    "accepts Homebridge %s, which has Matter and the robot vacuum device type",
-    (version) => {
-      expect(satisfies(version, pkg.engines.homebridge)).toBe(true);
-    }
-  );
+  test.each(["2.5.0", "2.5.1", "2.6.0"])("accepts Homebridge %s", (version) => {
+    expect(satisfies(version, pkg.engines.homebridge)).toBe(true);
+  });
 
-  test.each(["1.6.0", "1.8.3", "1.11.4"])(
-    "does not accept Homebridge %s, which has no Matter: no robot would appear",
+  test.each(["1.11.4", "2.0.0", "2.4.0"])(
+    "does not accept Homebridge %s, whose Matter is missing or was fixed later",
     (version) => {
       expect(satisfies(version, pkg.engines.homebridge)).toBe(false);
     }
@@ -108,7 +109,7 @@ describe("the plugin's Homebridge range (#55)", () => {
     const versions = match[1]
       .split(",")
       .map((entry) => entry.trim().replace(/"/g, ""));
-    expect(versions).toContain("2.0.0");
+    expect(versions).toContain("2.5.0");
     for (const version of versions) {
       expect(version).not.toMatch(/^\^?1\./);
     }

@@ -160,7 +160,8 @@ export default class RoborockPlatform implements DynamicPlatformPlugin {
     // Initialise logging utility
     this.log = new RoborockPlatformLogger(
       homebridgeLogger,
-      this.platformConfig.debugMode
+      this.platformConfig.debugMode,
+      this.platformConfig.logLevel
     );
     this.scheduleAccountCoordinator = new ScheduleAccountCoordinator();
     // Create Roborock App communication module

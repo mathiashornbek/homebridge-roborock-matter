@@ -116,6 +116,19 @@ describe("a Q7 fault reaches the tile", () => {
     ).toEqual({ errorStateId: DUST_BIN_MISSING });
   });
 
+  test("a Q7 that could not dock closes the Charging Problem sensor, until it is in its dock (#64)", async () => {
+    harness = await q7WithTile();
+    const sensor = () =>
+      harness.vacuum.getHomeKitStateSensorValue("chargingProblem");
+    const answer = { quantity: 60, mode: 0, wind: 2 };
+
+    await harness.robotReports({ ...answer, status: 1, fault: 512 });
+    expect(sensor()).toBe(true);
+    // The fault field lingers; 4 is charging.
+    await harness.robotReports({ ...answer, status: 4, fault: 512 });
+    expect(sensor()).toBe(false);
+  });
+
   test("a Q7 answer without `mode` is still not read in v1 numbering", async () => {
     // v1 9 is "Dust bin missing"; B01 has no fault 9. Before, a Q7 answer that
     // omitted `mode` made the accessory treat the robot as v1.

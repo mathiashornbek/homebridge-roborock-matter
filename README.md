@@ -13,12 +13,12 @@
   <a href="https://www.npmjs.com/package/homebridge-roborock-matter"><img src="https://img.shields.io/npm/dt/homebridge-roborock-matter?label=downloads&color=8a5cf5" alt="npm downloads"></a>
   <a href="https://github.com/mathiashornbek/homebridge-roborock-matter/actions"><img src="https://img.shields.io/github/actions/workflow/status/mathiashornbek/homebridge-roborock-matter/nodejs.yml?label=CI" alt="CI status"></a>
   <img src="https://img.shields.io/badge/node-22%20%7C%2024%20%7C%2026-brightgreen" alt="Node 22/24/26">
-  <img src="https://img.shields.io/badge/homebridge-2.x-purple" alt="Homebridge 2.x">
+  <img src="https://img.shields.io/badge/homebridge-2.5%2B-purple" alt="Homebridge 2.5 or newer">
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
 </p>
 
 <p align="center">
-  <a href="https://paypal.me/MathiasHornbek"><img src="https://img.shields.io/badge/PayPal-Donate-00457C?logo=paypal&logoColor=white" alt="Donate via PayPal"></a>
+  <a href="https://paypal.me/MathiasHornbek"><img src="https://img.shields.io/badge/%E2%98%95_Buy_me_a_coffee-PayPal-00457C?logo=paypal&logoColor=white" alt="Buy me a coffee via PayPal"></a>
 </p>
 
 <p align="center">
@@ -51,7 +51,7 @@ Sign in with the account you already use in the Roborock app. That is the whole 
 
 ## Quick start
 
-You need **Homebridge 2** (2.0 or newer), because the robots reach Apple Home over Matter.
+You need **Homebridge 2.5 or newer**, because the robots reach Apple Home over Matter.
 
 1. In the Homebridge UI, search for **`homebridge-roborock-matter`** and install it. (Or run `npm install -g homebridge-roborock-matter`.)
 2. Open the plugin settings, sign in with your **Roborock app account**, and choose your robots.
@@ -127,6 +127,7 @@ Everything can be set on the plugin's settings page. The most useful options:
 | `cloudOnlyMode`                         | `false`      | Use only the Roborock cloud, never your local network                                                                |
 | `enableLocalServerFastRefresh`          | `false`      | Faster status and live maps for a self-hosted server ([details](./docs/local-server-fast-refresh.md))                |
 | `skipDevices`                           |              | Robots the plugin should leave alone                                                                                 |
+| `logLevel`                              | `info`       | How much to write in the log: `info`, `warn` (warnings and errors) or `error`                                        |
 | `transientWarningThrottleHours`         | `1`          | How often a recurring connection warning may repeat (0 = debug log only)                                             |
 
 > ⚠️ Options that change what a robot can do in Apple Home (modes, rooms, states) need the robot removed from Apple Home and added again. **Before you turn suction levels off, select Vacuum, Mop or Vacuum + Mop on the tile**, or Matter refuses to bring the robot back. [The details](./docs/matter-clean-mode-shrink-issue-draft.md).
@@ -149,13 +150,17 @@ Apple Home updates the charging state live, but shows the battery percentage fro
 - **Debug logging** needs two switches: the plugin's **Debug Mode** and **Homebridge Debug Mode** in the Homebridge settings. A debug log is safe to paste; keys, serial numbers and tokens are masked.
 - **No network at startup?** The plugin keeps retrying and never crashes Homebridge. A wrong password stops it with a clear message in the log.
 
-## Support the project
+## Buy me a coffee ☕
 
-If the plugin makes your home a little smarter, a small donation via [PayPal](https://paypal.me/MathiasHornbek) helps me keep developing it. You can also use the ❤️ **Donate** button on the plugin's tile in the Homebridge UI. Model reports and diagnostics reports help just as much.
+Your robot empties its own bin and washes its own mop. I don't, I run on coffee.
+
+The plugin is free, and I build and look after it in my spare time. If it has saved you a round with the vacuum cleaner, you are very welcome to buy me a cup: **[paypal.me/MathiasHornbek](https://paypal.me/MathiasHornbek)**. Every cup keeps the project going, and yes, I notice every single one.
+
+No coffee money? A model report or a diagnostics report helps too.
 
 ## Contributing
 
-Model reports, diagnostics reports and pull requests are welcome. The code has 2966 tests, strict TypeScript and CI on Node 22, 24 and 26 with Homebridge 2.0 and the newest 2.x; run `npm test` before you push. Every change is described in the [changelog](./CHANGELOG.md).
+Model reports, diagnostics reports and pull requests are welcome. The code has 2966 tests, strict TypeScript and CI on Node 22, 24 and 26 with Homebridge 2.5 and the newest 2.x; run `npm test` before you push. Every change is described in the [changelog](./CHANGELOG.md).
 
 ## Attribution
 

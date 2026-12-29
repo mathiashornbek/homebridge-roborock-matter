@@ -113,13 +113,26 @@
       </label>
 
       <label class="field">
+        <span>What to Write in the Log</span>
+        <select id="log-level">
+          <option value="info">Everything worth knowing</option>
+          <option value="warn">Only warnings and errors</option>
+          <option value="error">Only errors</option>
+        </select>
+        <small
+          >Debug logging, below, shows everything whatever is chosen here.
+          Restart the child bridge after changing this setting.</small
+        >
+      </label>
+
+      <label class="field">
         <span>Transient Warning Interval</span>
         <input
           id="transient-warning-throttle-hours"
           type="number"
           min="0"
           step="0.25"
-          placeholder="6"
+          placeholder="1"
         />
         <small
           >Hours between repeated timeout warnings per vacuum. Use 0 to show
@@ -638,6 +651,21 @@
     </div>
     <div id="local-test-results" class="local-test-results hidden"></div>
     <div id="diagnostics-list" class="diagnostics-list"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Buy me a coffee &#9749;</h2>
+    <p class="help">
+      Your robot empties its own bin. I don&rsquo;t, I run on coffee. This
+      plugin is free and looked after in my spare time, so if it has saved you a
+      round with the vacuum cleaner, you are very welcome to
+      <a
+        href="https://paypal.me/MathiasHornbek"
+        target="_blank"
+        rel="noopener noreferrer"
+        >buy me a cup via PayPal</a
+      >.
+    </p>
   </section>
 </main>
 

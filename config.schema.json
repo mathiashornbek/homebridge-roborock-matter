@@ -75,6 +75,17 @@
         "type": "boolean",
         "default": false
       },
+      "logLevel": {
+        "title": "What to Write in the Log",
+        "description": "How much the plugin writes in the Homebridge log on a normal day. Debug Mode shows everything whatever is chosen here. Restart the child bridge after changing this setting.",
+        "type": "string",
+        "default": "info",
+        "oneOf": [
+          { "title": "Everything worth knowing", "enum": ["info"] },
+          { "title": "Only warnings and errors", "enum": ["warn"] },
+          { "title": "Only errors", "enum": ["error"] }
+        ]
+      },
       "transientWarningThrottleHours": {
         "title": "Transient Warning Interval",
         "description": "Hours between repeated transient timeout warnings for each vacuum. Use 0 to hide these recurring warnings unless debug logging is enabled.",

@@ -114,6 +114,7 @@ describe("the auto-saved list matches the controls that trigger it", () => {
     serverUrl: "serverURL",
     skipDevices: "skipDevices",
     debugMode: "debugMode",
+    logLevel: "logLevel",
     matterChargedBatteryThreshold: "matterChargedBatteryThreshold",
     preferCloudForMatterCommands: "preferCloudForMatterCommands",
     cloudOnlyMode: "cloudOnlyMode",

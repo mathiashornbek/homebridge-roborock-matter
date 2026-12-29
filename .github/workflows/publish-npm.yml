@@ -81,12 +81,12 @@ jobs:
 
       - name: Publish to npm
         if: steps.npm.outputs.published != 'true'
-        # Auth: uses the NPM_TOKEN repository secret when configured; with an
-        # npm Trusted Publisher set up for this repo/workflow instead, npm >=
-        # 11.5 authenticates via OIDC and the (then empty) token is ignored.
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: npm publish --provenance=false --tag "${{ steps.package.outputs.dist_tag }}"
+        # Auth: npm's Trusted Publisher for this repository and this workflow
+        # file (npmjs.com -> package -> Settings). npm >= 11.5 signs in with
+        # GitHub's own short-lived identity (id-token: write above), so there
+        # is no token to expire or leak: npm stops accepting tokens that skip
+        # 2FA for publishing in early 2027. Renaming this file breaks it.
+        run: npm publish --tag "${{ steps.package.outputs.dist_tag }}"
 
       - name: Set release tag
         id: release
@@ -127,6 +127,8 @@ jobs:
           if [ ! -s release-notes.md ]; then
             printf 'Release %s\n' "${{ steps.release.outputs.tag }}" > release-notes.md
           fi
+
+          printf '\n---\n\n☕ Robot happy? You are very welcome to [buy me a coffee](https://paypal.me/MathiasHornbek). It keeps the project running.\n' >> release-notes.md
 
       - name: Create or update GitHub release
         env:

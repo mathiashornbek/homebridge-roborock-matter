@@ -16,6 +16,7 @@ const elements = {
   devicesEmpty: document.getElementById("devices-empty"),
   refreshDevices: document.getElementById("refresh-devices"),
   debugMode: document.getElementById("debug-mode"),
+  logLevel: document.getElementById("log-level"),
   saveFeatureSettings: document.getElementById("save-feature-settings"),
   enableHomeKitActionSwitches: document.getElementById(
     "enable-homekit-action-switches"
@@ -249,6 +250,7 @@ async function loadConfig() {
       elements.skipDevices.value = config.skipDevices;
     }
     elements.debugMode.checked = Boolean(config.debugMode);
+    if (elements.logLevel) elements.logLevel.value = readLogLevel(config);
     // No Apple Home feature toggles to load any more. 3.12.0 removed the
     // whole section: every Matter feature is on unless config.json explicitly
     // says false, and nothing here reads or writes those keys, so a save can
@@ -1058,6 +1060,13 @@ function getTransientWarningThrottleHours() {
   return parsed;
 }
 
+/** The same rule as src/logger.ts: an unknown value hides nothing. */
+function readLogLevel(config) {
+  return ["info", "warn", "error"].includes(config?.logLevel)
+    ? config.logLevel
+    : "info";
+}
+
 function getCode() {
   return elements.code.value.trim();
 }
@@ -1093,6 +1102,7 @@ const AUTO_SAVED_FIELDS = [
   "enableLocalServerFastRefresh",
   "skipDevices",
   "debugMode",
+  "logLevel",
   "matterChargedBatteryThreshold",
   "preferCloudForMatterCommands",
   "enableMqttSessionRecovery",
@@ -1121,6 +1131,7 @@ function getFormValues() {
       isCustomServer() && Boolean(elements.localServerFastRefresh?.checked),
     skipDevices: getSkipDevices(),
     debugMode: getDebugMode(),
+    logLevel: readLogLevel({ logLevel: elements.logLevel?.value }),
     enableHomeKitActionSwitches: Boolean(
       elements.enableHomeKitActionSwitches?.checked
     ),
@@ -2487,6 +2498,7 @@ function init() {
     rerenderMatterPairing();
   });
   elements.debugMode.addEventListener("change", () => autoSave());
+  elements.logLevel?.addEventListener("change", () => autoSave());
   if (elements.matterChargedBatteryThreshold) {
     elements.matterChargedBatteryThreshold.addEventListener("change", () =>
       autoSave()
