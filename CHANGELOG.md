@@ -12,9 +12,11 @@ Entries before 3.39.0 are short summaries. The full notes for every release are 
 - **Live rooms in large homes.** A map over 64 kB does not fit in one message, so the robot sends it in parts. The plugin only read the last part and took it for somebody else's, so the map request "timed out" and Apple Home showed no room. The parts are now put together, on classic robots and the Q7, the way python-roborock does it.
 - **The right room on the right floor** ([#63](https://github.com/mathiashornbek/homebridge-roborock-matter/pull/63), @alxscms). Roborock reuses room numbers on every floor, and the first match won: cleaning the living room downstairs showed "Hallway" upstairs.
 - **One clean, one mode.** On the way home the tile changed to another clean mode and back again, because the robot resets its fan and water before it turns round. It now keeps the mode it cleaned with.
+- **A restart no longer flickers.** A Q7 in its dock was shown as ready, and then as docked, every time Homebridge started.
 - **A power cut, a full disk or a read-only SD card.** Files were emptied before they were written, so a power cut at the wrong moment could cost the saved login. A disk that took no more writes froze every tile as it was. Files are now replaced in one step, and the robots keep updating whatever the disk says.
 - **"Matter accessory … can not be saved to the cache"** on Homebridge 2.6, after choosing rooms in Apple Home.
 - **The robot beeped twice** when Apple Home stopped identifying it early ([#67](https://github.com/mathiashornbek/homebridge-roborock-matter/issues/67), reported by @bwp91).
+- **Self-hosted servers** that leave a list out of their answer no longer stop the plugin from reading the robots.
 - **Schedule switches** kept adding old schedules to Homebridge's accessory cache ([#62](https://github.com/mathiashornbek/homebridge-roborock-matter/pull/62), @pponce).
 - **Fewer lines that look like faults.** An unknown code from a robot that is cleaning or charging normally, a room list that has not changed, and a request given up just after the robot came back are now only in the debug log.
 
