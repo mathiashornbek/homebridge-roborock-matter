@@ -2,23 +2,40 @@ import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 
+const { writeFileSafely } = require("../roborockLib/lib/writeFileSafely") as {
+  writeFileSafely: (
+    filePath: string,
+    contents: string | Buffer,
+    mode?: number
+  ) => void;
+};
+
 const KEY_FILENAME = "roborock.token.key";
 
-function loadOrCreateKey(storagePath: string): Buffer {
-  const keyPath = path.join(storagePath, KEY_FILENAME);
-
+/** The saved key, or null when there is none that can be used. */
+function loadKey(storagePath: string): Buffer | null {
   try {
-    const existing = fs.readFileSync(keyPath);
-    if (existing.length === 32) {
-      return existing;
-    }
+    const existing = fs.readFileSync(path.join(storagePath, KEY_FILENAME));
+    return existing.length === 32 ? existing : null;
   } catch (error) {
-    // Ignore and create a new key.
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return null;
+    }
+    // There, but not readable right now. A new key in its place would make
+    // the saved login unreadable for good.
+    throw error;
+  }
+}
+
+function loadOrCreateKey(storagePath: string): Buffer {
+  const existing = loadKey(storagePath);
+  if (existing) {
+    return existing;
   }
 
   const key = crypto.randomBytes(32);
   fs.mkdirSync(storagePath, { recursive: true });
-  fs.writeFileSync(keyPath, key, { mode: 0o600 });
+  writeFileSafely(path.join(storagePath, KEY_FILENAME), key);
   return key;
 }
 
@@ -52,7 +69,10 @@ export function decryptSession(
   }
 
   try {
-    const key = loadOrCreateKey(storagePath);
+    const key = loadKey(storagePath);
+    if (!key) {
+      return null;
+    }
     const raw = Buffer.from(encrypted, "base64").toString("utf8");
     const payload = JSON.parse(raw) as {
       iv: string;

@@ -41,7 +41,7 @@ import {
 import { hapName } from "./hap_name";
 import { HAP_PLUGIN_IDENTIFIER, PLATFORM_NAME, PLUGIN_NAME } from "./settings";
 import { decryptSession } from "./crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const DEP0040_CODE = "DEP0040";
@@ -94,6 +94,9 @@ const { getModelNameWithoutBrand } =
   require("../roborockLib/lib/deviceFeatures") as {
     getModelNameWithoutBrand: (model: unknown) => string | null;
   };
+const { writeFileSafely } = require("../roborockLib/lib/writeFileSafely") as {
+  writeFileSafely: (filePath: string, contents: string) => void;
+};
 const { redactSecrets } = require("../roborockLib/lib/redactSecrets") as {
   redactSecrets: (value: unknown) => unknown;
 };
@@ -2068,7 +2071,7 @@ export default class RoborockPlatform implements DynamicPlatformPlugin {
         contexts[duid] = accessory.context;
       }
     }
-    writeFileSync(file, JSON.stringify(contexts), { mode: 0o600 });
+    writeFileSafely(file, JSON.stringify(contexts));
   }
 
   private generateMatterUuid(duid: string): string {

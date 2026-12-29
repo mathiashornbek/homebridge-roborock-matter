@@ -26,6 +26,7 @@ const messageQueueHandler =
   require("./lib/messageQueueHandler").messageQueueHandler;
 const { refusal } = require("./lib/messageQueueHandler");
 const hawkSignature = require("./lib/hawkSignature");
+const { writeFileSafely } = require("./lib/writeFileSafely");
 const { METHOD_REFUSED_CODE } = require("./lib/describeReplyRefusal");
 const {
   summariseCloudSceneSchedules,
@@ -723,7 +724,19 @@ class Roborock {
           return this.states[id];
         }
 
-        const loaded = this.readPersistedState(id);
+        let loaded = null;
+        try {
+          loaded = this.readPersistedState(id);
+        } catch (error) {
+          if (!(error instanceof SyntaxError)) {
+            throw error;
+          }
+          // Cut off mid-write by a version before 3.43.0, or damaged on disk.
+          // Said once; the next save replaces it.
+          this.log.warn(
+            `The saved '${id}' is damaged and is ignored; it is read again from Roborock.`
+          );
+        }
         this.states[id] = loaded;
         return loaded;
       }
@@ -756,60 +769,65 @@ class Roborock {
   }
 
   async setStateAsync(id, state) {
+    // In memory first: what the robots and the account just said must reach
+    // the tiles whether or not the disk takes it.
+    this.states[id] = state;
+
+    if (DEBOUNCED_PERSIST_IDS.has(id)) {
+      // Chatty diagnostic states update on every received robot message
+      // (every few seconds while cleaning). They are read from memory by
+      // the settings UI; the on-disk copy only needs to survive restarts.
+      // Debouncing their disk flush to once per minute turns one
+      // SYNCHRONOUS write per robot message into at most one per minute
+      // — a real win for event-loop latency and SD-card wear on
+      // Raspberry Pi installs. Critical states (credentials, HomeData,
+      // room caches) still persist immediately.
+      this.schedulePersistFlush(id);
+      return;
+    }
+    if (PERSISTED_STATE_IDS.has(id)) {
+      this.persistNow(id, JSON.stringify(state, null, 2));
+    }
+
     try {
-      if (PERSISTED_STATE_IDS.has(id)) {
-        // Chatty diagnostic states update on every received robot message
-        // (every few seconds while cleaning). They are read from memory by
-        // the settings UI; the on-disk copy only needs to survive restarts.
-        // Debouncing their disk flush to once per minute turns one
-        // SYNCHRONOUS write per robot message into at most one per minute
-        // — a real win for event-loop latency and SD-card wear on
-        // Raspberry Pi installs. Critical states (credentials, HomeData,
-        // room caches) still persist immediately.
-        if (DEBOUNCED_PERSIST_IDS.has(id)) {
-          this.states[id] = state;
-          this.schedulePersistFlush(id);
-          return;
-        }
-        const persistPath = this.getPersistPath(id);
-        // UserData holds the cloud token and the rriot block (including the
-        // HMAC key that signs every API request); HomeData holds every
-        // robot's localKey. Those are exactly as sensitive as the AES key in
-        // src/crypto.ts, which is already written 0600 — writing them
-        // world-readable made that encryption pointless on any host with a
-        // second user or service account.
-        this.writeSecurePersistFile(
-          persistPath,
-          JSON.stringify(state, null, 2)
-        );
-      }
-
-      this.states[id] = state;
-
       if (this.deviceNotify && (id == "HomeData" || id == "CloudMessage")) {
         this.deviceNotify(id, state);
       }
     } catch (error) {
-      if (PERSISTED_STATE_IDS.has(id) && error && error.code == "EACCES") {
-        try {
-          const fallbackPath = path.join(
-            this.forceTemporaryPersistPath(),
-            `roborock.${id}`
-          );
-          this.writeSecurePersistFile(
-            fallbackPath,
-            JSON.stringify(state, null, 2)
-          );
-          this.states[id] = state;
-          this.log.warn(
-            `Write access denied for persistent state. Saved '${id}' in temporary path '${fallbackPath}'.`
-          );
-          return;
-        } catch (fallbackError) {
-          this.log.error(`setStateAsync fallback failed: ${fallbackError}`);
-        }
-      }
       this.log.error(`setStateAsync: ${error}`);
+    }
+  }
+
+  /**
+   * UserData holds the cloud token and the rriot block (including the HMAC key
+   * that signs every API request); HomeData holds every robot's localKey. Those
+   * are exactly as sensitive as the AES key in src/crypto.ts, which is written
+   * 0600, so these are too.
+   *
+   * @param {string} id
+   * @param {string} contents
+   */
+  persistNow(id, contents) {
+    try {
+      this.writeSecurePersistFile(this.getPersistPath(id), contents);
+      this._persistFailures?.delete(id);
+    } catch (error) {
+      if (/** @type {any} */ (error)?.code != "EACCES") {
+        this.notePersistFailure(id, error);
+        return;
+      }
+      try {
+        const fallbackPath = path.join(
+          this.forceTemporaryPersistPath(),
+          `roborock.${id}`
+        );
+        this.writeSecurePersistFile(fallbackPath, contents);
+        this.log.warn(
+          `Write access denied for persistent state. Saved '${id}' in temporary path '${fallbackPath}'.`
+        );
+      } catch (fallbackError) {
+        this.notePersistFailure(id, fallbackError);
+      }
     }
   }
 
@@ -2336,23 +2354,32 @@ class Roborock {
   }
 
   /**
-   * Write a persisted state file so only the Homebridge user can read it, and
-   * repair the mode on files that already exist. `writeFileSync`'s mode only
-   * applies when the file is created, so an install that has been running
-   * since before this change would otherwise keep its world-readable
-   * UserData/HomeData forever.
+   * Write a persisted state file so only the Homebridge user can read it, also
+   * when an older version left it readable by everyone.
    * @param {string} filePath
    * @param {string} contents
    */
   writeSecurePersistFile(filePath, contents) {
     fs.mkdirSync(path.dirname(filePath), { recursive: true, mode: 0o700 });
-    fs.writeFileSync(filePath, contents, { encoding: "utf8", mode: 0o600 });
-    try {
-      fs.chmodSync(filePath, 0o600);
-    } catch (error) {
-      this.log.debug(
-        `Could not tighten permissions on ${filePath}: ${error?.message || error}`
-      );
+    writeFileSafely(filePath, contents);
+  }
+
+  /**
+   * A state that could not be saved still counts for as long as Homebridge
+   * runs, so this is said once per state and then only at debug: a full or
+   * read-only disk would otherwise add a line for every reading of the account.
+   * @param {string} id
+   * @param {any} error
+   */
+  notePersistFailure(id, error) {
+    this._persistFailures = this._persistFailures ?? new Set();
+    const known = this._persistFailures.has(id);
+    this._persistFailures.add(id);
+    const line = `Could not save '${id}' in the Homebridge storage folder: ${error?.message || error}. The plugin keeps running with it in memory; it will be read again from Roborock after a restart.`;
+    if (known) {
+      this.log.debug(line);
+    } else {
+      this.log.warn(line);
     }
   }
 
