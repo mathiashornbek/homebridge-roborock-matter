@@ -51,6 +51,7 @@ export const HOMEKIT_STATE_SENSOR_KEYS = [
   "waterTankEmpty",
   "dirtyWaterTankFull",
   "cleaningFluidEmpty",
+  "chargingProblem",
 ] as const;
 
 export type HomeKitStateSensorKey = (typeof HOMEKIT_STATE_SENSOR_KEYS)[number];

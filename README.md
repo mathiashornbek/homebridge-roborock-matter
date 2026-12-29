@@ -85,7 +85,7 @@ What Home automations may do with a robot vacuum is up to Apple. Measured in [#3
 The plugin fills both gaps with optional extras, as plain HomeKit accessories:
 
 - **Switches.** Each robot can get `Vicky Start Cleaning`, `Vicky Return to Dock`, `Vicky Empty Bin`, `Vicky Pause` and `Vicky Find`. Any automation, scene or Shortcut can turn a switch on, and the switch does the rest, then turns itself off again. Start Cleaning starts the clean the tile would start, including any rooms selected on the tile.
-- **Sensors.** Read-only contact sensors: `Vicky Docked`, `Vicky Cleaning`, `Vicky Water Tank Empty`, `Vicky Dirty Water Tank Full` and `Vicky Cleaning Fluid Empty`. Apple Home accepts a contact sensor where it refuses a vacuum, so "when the robot leaves its dock, turn on the hall light" becomes possible. Not docked and not cleaning usually means the robot is stuck somewhere. A sensor reads Closed while its state is true.
+- **Sensors.** Read-only contact sensors: `Vicky Docked`, `Vicky Cleaning`, `Vicky Water Tank Empty`, `Vicky Dirty Water Tank Full`, `Vicky Cleaning Fluid Empty` and `Vicky Charging Problem`. Apple Home accepts a contact sensor where it refuses a vacuum, so "when the robot leaves its dock, turn on the hall light" becomes possible. Not docked and not cleaning usually means the robot is stuck somewhere. A sensor reads Closed while its state is true.
 - **Schedule switches.** Turn the schedules you made in the Roborock app on and off, for example while you are on holiday. Days, times and rooms stay in the Roborock app.
 - **Routine switches.** Run a Routine from the Roborock app, so "Hey Siri, turn on Deep Clean" works.
 
@@ -105,29 +105,29 @@ It is **not the main Homebridge QR code** on the status page, and **not the robo
 
 Everything can be set on the plugin's settings page. The most useful options:
 
-| Option                                  | Default      | What it does                                                                                          |
-| --------------------------------------- | ------------ | ----------------------------------------------------------------------------------------------------- |
-| `enableMatterServiceArea`               | `true`       | Pick rooms in Apple Home                                                                              |
-| `enableLiveRoomTracking`                | `true`       | Show the room the robot is in right now                                                               |
-| `enableMatterCleanMode`                 | `true`       | Vacuum / Mop / Vacuum + Mop                                                                           |
-| `enableFanPowerCleanModes`              | `true`       | Suction levels in the mode list                                                                       |
-| `enableSmartPlanCleanMode`              | `false`      | SmartPlan in the mode list, on robots that have it                                                    |
-| `matterHiddenCleanModes`                | `[]`         | Modes Siri and Apple Home are not offered: `mop`, `vacuumAndMop` (re-add the robot after)             |
-| `devices`                               |              | Per robot, by `id` (serial or DUID): its own `matterHiddenCleanModes` replaces the one above          |
-| `enableMatterExtendedOperationalStates` | `true`       | Show returning, emptying the bin and washing the mop                                                  |
-| `enableMatterChargingDockedStates`      | `true`       | Say Charging or Docked instead of Ready on the dock                                                   |
-| `enableMatterFaultReporting`            | `true`       | Show a robot that has stopped with a problem as Error ([details](#why-the-robot-needs-attention))     |
-| `enableMatterTankFaultReporting`        | `true`       | Say what the problem is, such as an empty water tank                                                  |
-| `enableHomeKitActionSwitches`           | `false`      | Add the switches                                                                                      |
-| `homeKitActionSwitches`                 | `["dock"]`   | Which switches: `clean`, `dock`, `empty`, `pause`, `locate`                                           |
-| `enableHomeKitStateSensors`             | `false`      | Add the sensors                                                                                       |
-| `homeKitStateSensors`                   | `["docked"]` | Which sensors: `docked`, `cleaning`, `waterTankEmpty`, `dirtyWaterTankFull`, `cleaningFluidEmpty`     |
-| `enableHomeKitScheduleSwitches`         | `false`      | Add the schedule switches                                                                             |
-| `enableHomeKitRoutineSwitches`          | `false`      | Add the Routine switches                                                                              |
-| `cloudOnlyMode`                         | `false`      | Use only the Roborock cloud, never your local network                                                 |
-| `enableLocalServerFastRefresh`          | `false`      | Faster status and live maps for a self-hosted server ([details](./docs/local-server-fast-refresh.md)) |
-| `skipDevices`                           |              | Robots the plugin should leave alone                                                                  |
-| `transientWarningThrottleHours`         | `1`          | How often a recurring connection warning may repeat (0 = debug log only)                              |
+| Option                                  | Default      | What it does                                                                                                         |
+| --------------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `enableMatterServiceArea`               | `true`       | Pick rooms in Apple Home                                                                                             |
+| `enableLiveRoomTracking`                | `true`       | Show the room the robot is in right now                                                                              |
+| `enableMatterCleanMode`                 | `true`       | Vacuum / Mop / Vacuum + Mop                                                                                          |
+| `enableFanPowerCleanModes`              | `true`       | Suction levels in the mode list                                                                                      |
+| `enableSmartPlanCleanMode`              | `false`      | SmartPlan in the mode list, on robots that have it                                                                   |
+| `matterHiddenCleanModes`                | `[]`         | Modes Siri and Apple Home are not offered: `mop`, `vacuumAndMop` (re-add the robot after)                            |
+| `devices`                               |              | Per robot, by `id` (serial or DUID): its own `matterHiddenCleanModes` replaces the one above                         |
+| `enableMatterExtendedOperationalStates` | `true`       | Show returning, emptying the bin and washing the mop                                                                 |
+| `enableMatterChargingDockedStates`      | `true`       | Say Charging or Docked instead of Ready on the dock                                                                  |
+| `enableMatterFaultReporting`            | `true`       | Show a robot that has stopped with a problem as Error ([details](#why-the-robot-needs-attention))                    |
+| `enableMatterTankFaultReporting`        | `true`       | Say what the problem is, such as an empty water tank                                                                 |
+| `enableHomeKitActionSwitches`           | `false`      | Add the switches                                                                                                     |
+| `homeKitActionSwitches`                 | `["dock"]`   | Which switches: `clean`, `dock`, `empty`, `pause`, `locate`                                                          |
+| `enableHomeKitStateSensors`             | `false`      | Add the sensors                                                                                                      |
+| `homeKitStateSensors`                   | `["docked"]` | Which sensors: `docked`, `cleaning`, `waterTankEmpty`, `dirtyWaterTankFull`, `cleaningFluidEmpty`, `chargingProblem` |
+| `enableHomeKitScheduleSwitches`         | `false`      | Add the schedule switches                                                                                            |
+| `enableHomeKitRoutineSwitches`          | `false`      | Add the Routine switches                                                                                             |
+| `cloudOnlyMode`                         | `false`      | Use only the Roborock cloud, never your local network                                                                |
+| `enableLocalServerFastRefresh`          | `false`      | Faster status and live maps for a self-hosted server ([details](./docs/local-server-fast-refresh.md))                |
+| `skipDevices`                           |              | Robots the plugin should leave alone                                                                                 |
+| `transientWarningThrottleHours`         | `1`          | How often a recurring connection warning may repeat (0 = debug log only)                                             |
 
 > ⚠️ Options that change what a robot can do in Apple Home (modes, rooms, states) need the robot removed from Apple Home and added again. **Before you turn suction levels off, select Vacuum, Mop or Vacuum + Mop on the tile**, or Matter refuses to bring the robot back. [The details](./docs/matter-clean-mode-shrink-issue-draft.md).
 

@@ -461,6 +461,18 @@ const DOCK_ERROR_CLEAN_WATER_TANK_EMPTY = 38;
  */
 const DOCK_ERROR_DIRTY_WATER_TANK_FULL = 39;
 
+/** python-roborock RoborockStateCode `charging_problem`. */
+const ROBOROCK_STATE_CHARGING_PROBLEM = 9;
+
+/**
+ * The error codes that mean the robot is not charging and should be
+ * (python-roborock RoborockErrorCode): 13 charging_error, 19 dock (no power),
+ * 22 dock_locator_error, 23 return_to_dock_fail.
+ */
+const ROBOROCK_CHARGING_ERROR_CODES: ReadonlySet<number> = new Set([
+  13, 19, 22, 23,
+]);
+
 /**
  * The robot's own `error_code` for the same two tanks (python-roborock
  * `RoborockErrorCode` 38 "check the clean water tank", 39 "check the dirty
@@ -1504,6 +1516,8 @@ export default class RoborockMatterVacuumAccessory {
         return this.isDirtyWaterTankFull();
       case "cleaningFluidEmpty":
         return this.isCleaningFluidEmpty();
+      case "chargingProblem":
+        return this.hasChargingProblem();
       default:
         return null;
     }
@@ -1657,6 +1671,36 @@ export default class RoborockMatterVacuumAccessory {
   private isCleaningFluidEmpty(): boolean | null {
     const fluid = this.getDockTankField(DSS_CLEANING_FLUID_SHIFT);
     return fluid === null ? null : fluid === DSS_TANK_NEEDS_ATTENTION;
+  }
+
+  /**
+   * The robot says it is not charging and should be: bad contact in the dock,
+   * a dock without power, or a dock it could not get to. Asked for in #64,
+   * where a robot that parked badly reported state 2 with error_code 13 and
+   * `charge_status` 1, so the Docked sensor cannot tell.
+   *
+   * On a B01 robot the fault lingers after the event, so it does not count
+   * once the robot is in its dock (as in getMatterFault).
+   */
+  private hasChargingProblem(): boolean | null {
+    const errorCode = this.getNumberStatus("error_code");
+    const state = this.getNumberStatus("state");
+    if (this.api.isB01Device?.(this.getDuid()) === true) {
+      if (errorCode === null) {
+        return null;
+      }
+      return (
+        this.api.describeB01Fault?.(this.getDuid(), errorCode)?.id ===
+          RVC_OPERATIONAL_ERROR.FAILED_TO_FIND_CHARGING_DOCK &&
+        !this.isDockedOrChargingNow()
+      );
+    }
+    if (state === ROBOROCK_STATE_CHARGING_PROBLEM) {
+      return true;
+    }
+    return errorCode === null
+      ? null
+      : ROBOROCK_CHARGING_ERROR_CODES.has(errorCode);
   }
 
   /**

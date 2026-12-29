@@ -67,6 +67,13 @@ export const STATE_SENSOR_DEFINITIONS: readonly StateSensorDefinition[] = [
       "reads Closed while the dock reports its cleaning-fluid cartridge empty and Open otherwise",
     restingState: false,
   },
+  {
+    key: "chargingProblem",
+    nameSuffix: "Charging Problem",
+    summary:
+      "reads Closed while the robot says it cannot charge or cannot get to its dock and Open otherwise",
+    restingState: false,
+  },
 ];
 
 export function getStateSensorDefinition(

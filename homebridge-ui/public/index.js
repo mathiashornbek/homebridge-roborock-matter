@@ -46,6 +46,9 @@ const elements = {
   homeKitStateCleaningFluidEmpty: document.getElementById(
     "homekit-state-cleaning-fluid-empty"
   ),
+  homeKitStateChargingProblem: document.getElementById(
+    "homekit-state-charging-problem"
+  ),
   homeKitActionSchedules: document.getElementById("homekit-action-schedules"),
   homeKitActionRoutines: document.getElementById("homekit-action-routines"),
   matterChargedBatteryThreshold: document.getElementById(
@@ -140,6 +143,7 @@ const STATE_SENSOR_KEYS = [
   "waterTankEmpty",
   "dirtyWaterTankFull",
   "cleaningFluidEmpty",
+  "chargingProblem",
 ];
 const STATE_SENSOR_ELEMENTS = {
   docked: () => elements.homeKitStateDocked,
@@ -147,6 +151,7 @@ const STATE_SENSOR_ELEMENTS = {
   waterTankEmpty: () => elements.homeKitStateWaterTankEmpty,
   dirtyWaterTankFull: () => elements.homeKitStateDirtyWaterTankFull,
   cleaningFluidEmpty: () => elements.homeKitStateCleaningFluidEmpty,
+  chargingProblem: () => elements.homeKitStateChargingProblem,
 };
 
 // Kept in the same order as MATTER_HIDEABLE_CLEAN_MODE_KEYS in src/types.ts,
