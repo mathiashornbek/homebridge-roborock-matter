@@ -1071,10 +1071,7 @@ function cleaningOptimisticState(): MatterClusterState {
 }
 
 /**
- * Optional Homebridge 2 Matter exposure for Apple Home's native vacuum UI.
- *
- * This intentionally uses runtime `any` access instead of importing Homebridge
- * Matter types so the plugin still compiles and runs on Homebridge 1.x.
+ * The robot as Apple Home's own vacuum, over Homebridge's Matter API.
  */
 export default class RoborockMatterVacuumAccessory {
   private registered: boolean;

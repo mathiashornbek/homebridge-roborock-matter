@@ -545,8 +545,7 @@ export default class RoborockPlatform implements DynamicPlatformPlugin {
   }
 
   /**
-   * Homebridge 2 calls this for cached Matter accessories. Keep this optional
-   * and runtime-typed so Homebridge 1.x users remain fully supported.
+   * Homebridge calls this for cached Matter accessories.
    */
   configureMatterAccessory(accessory: any) {
     // Once per cached accessory, and Homebridge already summarises the cache
