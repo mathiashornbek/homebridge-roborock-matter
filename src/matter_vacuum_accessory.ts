@@ -2118,10 +2118,29 @@ export default class RoborockMatterVacuumAccessory {
   }
 
   /**
-   * Whether the robot has said what it is doing. The account's copy of a Q7 can
-   * say that it is on its charger and give 0 for its state, which is no state;
-   * drawn from that alone the robot was Ready.
+   * Whether the robot itself has said what it is doing since Homebridge
+   * started. The account's copy does not count: for both Q7s on the
+   * maintainer's server it said Idle while they were charging (29 Dec 2026).
    */
+  private hasTheRobotSpoken(): boolean {
+    return (this.liveStatus.get("state") ?? 0) !== 0;
+  }
+
+  /**
+   * Whether the robot is still best shown as the last run left it: it has said
+   * nothing yet, it has not had long to, and either it was in its dock or the
+   * account knows no state either.
+   */
+  private isShownAsTheLastRunLeftIt(): boolean {
+    return (
+      !this.hasTheRobotSpoken() &&
+      Date.now() - this.startedAt < FIRST_WORD_WAIT_MS &&
+      (isRestingInTheDock(this.accessory.context?.restingState) ||
+        !this.hasReportedAState())
+    );
+  }
+
+  /** Whether the robot, or else the account, gives it a state. 0 is none. */
   private hasReportedAState(): boolean {
     const state = this.getNumberStatus("state");
     return state !== null && state !== 0;
@@ -2148,7 +2167,7 @@ export default class RoborockMatterVacuumAccessory {
       return true;
     }
 
-    return this.hasReportedAState();
+    return this.hasReportedAState() && !this.isShownAsTheLastRunLeftIt();
   }
 
   /**
@@ -2330,11 +2349,7 @@ export default class RoborockMatterVacuumAccessory {
    * heartbeat.
    */
   private async updateMatterStateOnceTheRobotHasSpoken(): Promise<void> {
-    if (
-      this.registered &&
-      !this.hasReportedAState() &&
-      Date.now() - this.startedAt < FIRST_WORD_WAIT_MS
-    ) {
+    if (this.registered && this.isShownAsTheLastRunLeftIt()) {
       this.ensureMatterStateHeartbeat();
       return;
     }
@@ -6041,7 +6056,7 @@ export default class RoborockMatterVacuumAccessory {
     const restingState = this.accessory.context?.restingState;
     if (
       cluster &&
-      !this.hasReportedAState() &&
+      !this.hasTheRobotSpoken() &&
       isRestingInTheDock(restingState)
     ) {
       return {

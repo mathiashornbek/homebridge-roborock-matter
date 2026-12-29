@@ -36,11 +36,12 @@ const tile = (robot) => [
 
 test.each([
   ["says nothing of the robot", { battery: 100 }],
-  // What the Q7 in the garage had at 22:37:55.
   [
     "knows only that it is on its charger",
     { battery: 100, state: 0, charge_status: 1 },
   ],
+  // What both Q7s had: Idle, off the charger, while they were charging.
+  ["has an old state for it", { battery: 100, state: 3, charge_status: 0 }],
 ])(
   "the account %s: the tile stays as it was until the robot speaks, and then follows it",
   async (_name, homeData) => {
@@ -63,6 +64,13 @@ test.each([
     expect(tile(robot)).toEqual([1, 3]);
   }
 );
+
+test("a sensor does not take the account's old state for the robot's either", async () => {
+  const robot = await restarted({ battery: 100, state: 3, charge_status: 0 });
+  expect(robot.vacuum.getHomeKitStateSensorValue("docked")).toBeNull();
+  await robot.localReply({ msg_ver: 2, state: 8, charge_status: 1 });
+  expect(robot.vacuum.getHomeKitStateSensorValue("docked")).toBe(true);
+});
 
 test("only a robot that was in its dock is remembered as such", async () => {
   const robot = await createRealApiVacuum({
