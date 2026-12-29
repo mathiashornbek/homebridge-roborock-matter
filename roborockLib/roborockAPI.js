@@ -7170,8 +7170,15 @@ class Roborock {
           return liveState.current;
         }
 
+        // Segment ids are numbered per map: on a two-floor home, 16 is one
+        // room upstairs and another downstairs. The map the robot is on
+        // decides which one it is in.
+        const currentMapId = this.getCurrentMapIdForDevice(duid);
         const room = this.getRoomMappingsForDevice(duid).find(
-          (candidate) => Number(candidate.segmentId) === segmentId
+          (candidate) =>
+            Number(candidate.segmentId) === segmentId &&
+            (currentMapId === null ||
+              Number(candidate.mapId) === Number(currentMapId))
         );
         const roomName = room?.name || `Room ${segmentId}`;
         const previous = liveState.current;

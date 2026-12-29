@@ -4740,8 +4740,15 @@ export default class RoborockMatterVacuumAccessory {
     // path may not carry one; processing time is the honest fallback there.
     const observedAt = this.getNumberFromValue(liveRoom?.at) ?? Date.now();
 
+    // Segment ids are numbered per map, so the same id can be a room on
+    // each floor: only the map the robot is on can hold the room it is in.
+    const currentMapId = this.getCurrentMatterMapId();
     const area = this.getMatterServiceAreas().find(
-      (candidate) => candidate.segmentId === segmentId
+      (candidate) =>
+        candidate.segmentId === segmentId &&
+        (currentMapId === null ||
+          candidate.mapId === null ||
+          candidate.mapId === currentMapId)
     );
     if (!area) {
       return;
