@@ -28,6 +28,11 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const zlib = require("zlib");
+const CRC32 = require("crc-32");
+const roborockCrypto = require("../roborockLib/lib/roborockCrypto");
+
+// message.js, `salt`: the fixed part of a v1 frame's key.
+const V1_SALT = "TXdfu$jyZ#TZHsg4";
 
 const broker = {
   /** @type {Map<string, Function>} */
@@ -242,6 +247,58 @@ async function createB01Robots({ robots, config = {} }) {
   }
 
   /**
+   * One map from a robot that splits it: all parts but the last on protocol
+   * 300, the last on 301, with one `random` and `timestamp` and a `seq` that
+   * counts from 1 (python-roborock's v1 simulator). `order` is the order they
+   * arrive in, by part number.
+   * @param {string} duid
+   * @param {Buffer} payload
+   * @param {number} count
+   * @param {number[]} [order]
+   */
+  function robotSendsInParts(duid, payload, count, order) {
+    const localKey = api.localKeys.get(duid);
+    const version = homeData.devices.find((entry) => entry.duid === duid).pv;
+    const random = crypto.randomInt(2 ** 32);
+    const timestamp = Math.floor(Date.now() / 1000);
+    const size = Math.ceil(payload.length / count);
+    const numbers = Array.from({ length: count }, (_, index) => index + 1);
+    for (const seq of order ?? numbers) {
+      const cipher =
+        version === "B01"
+          ? crypto.createCipheriv(
+              "aes-128-cbc",
+              localKey,
+              api.message._deriveB01Iv(random)
+            )
+          : crypto.createCipheriv(
+              "aes-128-ecb",
+              roborockCrypto.md5bin(
+                roborockCrypto.encodeTimestamp(timestamp) + localKey + V1_SALT
+              ),
+              null
+            );
+      const body = Buffer.concat([
+        cipher.update(payload.subarray((seq - 1) * size, seq * size)),
+        cipher.final(),
+      ]);
+      const frame = Buffer.alloc(23 + body.length);
+      frame.write(version, "latin1");
+      frame.writeUInt32BE(seq, 3);
+      frame.writeUInt32BE(random, 7);
+      frame.writeUInt32BE(timestamp, 11);
+      frame.writeUInt16BE(seq === count ? 301 : 300, 15);
+      frame.writeUInt16BE(body.length, 17);
+      body.copy(frame, 19);
+      frame.writeUInt32BE(
+        CRC32.buf(frame.subarray(0, frame.length - 4)) >>> 0,
+        frame.length - 4
+      );
+      broker.handlers.get("message")(`rr/m/o/user/mqttuser/${duid}`, frame);
+    }
+  }
+
+  /**
    * The Q7 answer to the most recent RPC request sent to `duid`, correlated
    * by its msgId as a real Q7 does (dps 10001, a JSON string).
    * @param {string} duid
@@ -309,30 +366,50 @@ async function createB01Robots({ robots, config = {} }) {
    * @param {string} duid
    * @param {number} id
    * @param {Buffer} body
+   * @param {{parts?: number, order?: number[], endpoint?: string}} [options]
    */
-  async function v1MapReply(duid, id, body) {
+  async function v1MapReply(
+    duid,
+    id,
+    body,
+    { parts, order, endpoint = api.rr_mqtt_connector.getEndpoint() } = {}
+  ) {
     const header = Buffer.alloc(24);
-    header.write(api.rr_mqtt_connector.getEndpoint(), 0, "latin1");
+    header.write(endpoint, 0, "latin1");
     header.writeUInt16LE(id, 16);
     const cipher = crypto.createCipheriv(
       "aes-128-cbc",
       api.nonce,
       Buffer.alloc(16, 0)
     );
-    await robotSends(
-      duid,
-      301,
-      Buffer.concat([header, cipher.update(body), cipher.final()])
-    );
+    const payload = Buffer.concat([
+      header,
+      cipher.update(body),
+      cipher.final(),
+    ]);
+    if (parts) {
+      robotSendsInParts(duid, payload, parts, order);
+    } else {
+      await robotSends(duid, 301, payload);
+    }
   }
 
   /** A protocol-301 map frame carrying a Q7 SCMap. */
-  async function q7MapFrame(/** @type {string} */ duid, scMap) {
+  async function q7MapFrame(
+    /** @type {string} */ duid,
+    scMap,
+    { parts, order } = {}
+  ) {
     const b01 = require("../roborockLib/lib/b01Q7Adapter");
     const device = homeData.devices.find((entry) => entry.duid === duid);
     const robot = robots.find((entry) => entry.duid === duid);
     const mapKey = b01.createMapKey(device.sn, robot.model);
-    await robotSends(duid, 301, encodeQ7MapPayload(scMap, mapKey));
+    const payload = encodeQ7MapPayload(scMap, mapKey);
+    if (parts) {
+      robotSendsInParts(duid, payload, parts, order);
+    } else {
+      await robotSends(duid, 301, payload);
+    }
   }
 
   return {

@@ -7,6 +7,14 @@ const zlib = require("zlib");
 const roborockCrypto = require("./roborockCrypto");
 const { describeDevice } = require("./describeDevice");
 const { noteLateReply } = require("./lateReplies");
+const {
+  MapFrameParts,
+  v1MapDialect,
+  Q7_MAP_DIALECT,
+  PROTOCOL_MAP_PART,
+  PROTOCOL_MAP,
+} = require("./mapFrameParts");
+const { B01_FAMILY } = require("./b01Q7Adapter");
 const { describeOutage } = require("./unreachableEpisodes");
 const {
   describeReplyRefusal,
@@ -247,6 +255,7 @@ class roborock_mqtt_connector {
     );
     this.unsubscribedExpiries = 0;
     this.connected = false;
+    this.mapFrameParts = new MapFrameParts();
     // Which MQTT connection is current: a new number on every connect, so a
     // request can tell "the link I went out on is still up" from "a link is
     // up" across a session restart.
@@ -608,6 +617,18 @@ class roborock_mqtt_connector {
 
         this.sessionDiagnostics.noteActivity("decoded");
 
+        if (
+          data.protocol == PROTOCOL_MAP_PART ||
+          data.protocol == PROTOCOL_MAP
+        ) {
+          const map = this.wholeMap(duid, data);
+          if (!map) {
+            return;
+          }
+          data.protocol = PROTOCOL_MAP;
+          data.payload = map;
+        }
+
         // Counted here and nowhere else: past the topic match AND past
         // decryption, so the count means the link delivered something real
         // from this robot. A cloud timeout reads it to tell "nothing came
@@ -909,6 +930,35 @@ class roborock_mqtt_connector {
   }
 
   /**
+   * The whole map a 300 or 301 frame completes, or null while parts of it are
+   * still missing.
+   *
+   * @param {string} duid
+   * @param {any} data the decoded frame
+   * @returns {Buffer | null}
+   */
+  wholeMap(duid, data) {
+    const isB01 = this.adapter.isB01Device?.(duid) === true;
+    if (isB01 && this.adapter.b01Family?.(duid) !== B01_FAMILY.Q7) {
+      // Only v1 and the Q7 are known to split a map.
+      return data.protocol == PROTOCOL_MAP ? data.payload : null;
+    }
+    const map = this.mapFrameParts.add(
+      duid,
+      data,
+      isB01
+        ? Q7_MAP_DIALECT
+        : v1MapDialect(Buffer.from(String(this.endpoint), "latin1"))
+    );
+    if (map && map.parts > 1) {
+      this.adapter.log.debug(
+        `The map from ${describeDevice(this.adapter, duid)} came in ${map.parts} parts (${map.payload.length} bytes).`
+      );
+    }
+    return map?.payload ?? null;
+  }
+
+  /**
    * A presence report for one robot (protocol 500 `online`).
    *
    * A retained snapshot is not a transition, and a repeat of the last value
@@ -1107,6 +1157,7 @@ class roborock_mqtt_connector {
     this.sessionWanted = false;
     this.clearReconnectTimer();
     this.readiness.stop();
+    this.mapFrameParts.clear();
     this.clearInitialConnectTimeout();
     const closing = this.client;
     this.client = undefined;
