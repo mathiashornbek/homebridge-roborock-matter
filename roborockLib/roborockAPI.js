@@ -7178,14 +7178,21 @@ class Roborock {
         // room upstairs and another downstairs. The map the robot is on
         // decides which one it is in.
         const currentMapId = this.getCurrentMapIdForDevice(duid);
-        const room = this.getRoomMappingsForDevice(duid).find(
-          (candidate) =>
-            Number(candidate.segmentId) === segmentId &&
-            (currentMapId === null ||
-              candidate.mapId === null ||
-              candidate.mapId === undefined ||
-              Number(candidate.mapId) === Number(currentMapId))
+        const rooms = this.getRoomMappingsForDevice(duid).filter(
+          (candidate) => Number(candidate.segmentId) === segmentId
         );
+        // A room stored without a map id can be on any map, so it counts when
+        // the current map has no room of its own with that number.
+        const room =
+          currentMapId === null
+            ? rooms[0]
+            : rooms.find(
+                (candidate) =>
+                  candidate.mapId !== null &&
+                  candidate.mapId !== undefined &&
+                  Number(candidate.mapId) === Number(currentMapId)
+              ) ??
+              rooms.find((candidate) => (candidate.mapId ?? null) === null);
         const roomName = room?.name || `Room ${segmentId}`;
         const previous = liveState.current;
         liveState.current = { segmentId, roomName, at: Date.now() };

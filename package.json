@@ -53,11 +53,11 @@
     "sync:test-count": "node scripts/sync-readme-test-count.mjs"
   },
   "dependencies": {
-    "@homebridge/plugin-ui-utils": "^2.1.2",
-    "axios": "^1.13.4",
-    "binary-parser": "^2.3.0",
+    "@homebridge/plugin-ui-utils": "^2.3.1",
+    "axios": "^1.23.0",
+    "binary-parser": "^2.3.1",
     "crc-32": "^1.2.2",
-    "mqtt": "^5.15.0",
+    "mqtt": "^5.18.1",
     "qrcode": "^1.5.4"
   },
   "devDependencies": {

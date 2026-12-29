@@ -43,14 +43,14 @@ function createLog() {
 }
 
 describe("the live room name (roborockLib)", () => {
-  function createApi(currentMapId) {
+  function createApi(currentMapId, rooms = ROOMS) {
     const api = new Roborock({
       log: createLog(),
       storagePath: fs.mkdtempSync(path.join(os.tmpdir(), "two-floors-")),
     });
     api.vacuums["duid-s5"] = {};
     api.getVacuumDeviceInfo = jest.fn(() => ""); // classic (not B01)
-    api.getRoomMappingsForDevice = jest.fn(() => ROOMS);
+    api.getRoomMappingsForDevice = jest.fn(() => rooms);
     api.getCurrentMapIdForDevice = jest.fn(() => currentMapId);
     // The map parser is covered elsewhere: here the robot stands in segment 20.
     jest
@@ -82,6 +82,23 @@ describe("the live room name (roborockLib)", () => {
       { v1State: 5 }
     );
     expect(upstairs).toMatchObject({ segmentId: 20, roomName: "Hallway" });
+  });
+
+  test("falls back to a room stored without a map id, after one on the current map", async () => {
+    const withoutMap = { segmentId: 20, mapId: null, name: "Office" };
+    const nameOn = async (mapId, rooms) =>
+      (
+        await createApi(mapId, rooms).refreshLiveRoomForDevice("duid-s5", {
+          v1State: 5,
+        })
+      ).roomName;
+
+    expect(await nameOn(DOWNSTAIRS, [withoutMap])).toBe("Office");
+    expect(await nameOn(DOWNSTAIRS, [withoutMap, ...ROOMS])).toBe(
+      "Living room"
+    );
+    // Map 0 is a real map, and null is not map 0.
+    expect(await nameOn(UPSTAIRS, [withoutMap, ...ROOMS])).toBe("Hallway");
   });
 });
 
