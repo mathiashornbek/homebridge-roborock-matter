@@ -65,7 +65,37 @@ const B01_STATUS_PROPS = [
   "wind",
   "mode",
   "current_map_id",
+  // The two cleaning preferences the Roborock app shows as "Passes" and
+  // "Route" (python-roborock B01Props, Home Assistant's Q7 selects). Read on
+  // every poll so a change made in the app shows up on the HomeKit switches.
+  "repeat_state",
+  "clean_path_preference",
 ];
+
+// Q7 cleaning preferences (python-roborock b01_q7_code_mappings).
+// CleanRepeatMapping: ONE=0, TWO=1. CleanPathPreferenceMapping: BALANCED=0,
+// DEEP=1. Both are robot-wide defaults, exactly as the Roborock app sets them:
+// they apply to every later clean until changed again.
+const Q7_CLEAN_REPEAT = { ONE: 0, TWO: 1 };
+const Q7_CLEAN_PATH = { BALANCED: 0, DEEP: 1 };
+
+/**
+ * A two-state preference value, or undefined when it is anything else.
+ * Strict on purpose: a value the robot did not define is never sent, and a
+ * reading outside the table is never published as if it meant something.
+ * @param {unknown} value
+ * @returns {0 | 1 | undefined}
+ */
+function binaryPreference(value) {
+  const raw = Array.isArray(value) ? value[0] : value;
+  if (raw === 0 || raw === 1) {
+    return raw;
+  }
+  if (raw === "0" || raw === "1") {
+    return /** @type {0 | 1} */ (Number(raw));
+  }
+  return undefined;
+}
 
 // Matter RVC clean modes (Vacuum=0, Mop=1, Vacuum+Mop=2) -> Q7 `mode`
 // property values (CleanTypeMapping: VACUUM=0, VAC_AND_MOP=1, MOP=2).
@@ -970,6 +1000,19 @@ function translateOutgoing(method, params, family = B01_FAMILY.Q7) {
     case "set_water_box_custom_mode":
       // Q7 water is a manual tank; not exposed or controlled.
       return null;
+    case "set_clean_repeat": {
+      // Q7 only: the Q10 has its own adapter and its own datapoints.
+      const repeat = binaryPreference(params);
+      return family !== B01_FAMILY.Q7 || repeat === undefined
+        ? null
+        : { method: "prop.set", params: { repeat_state: repeat } };
+    }
+    case "set_clean_path_preference": {
+      const path = binaryPreference(params);
+      return family !== B01_FAMILY.Q7 || path === undefined
+        ? null
+        : { method: "prop.set", params: { clean_path_preference: path } };
+    }
     case "get_map_list":
       return { method: "service.get_map_list", params: {} };
     case "get_status":
@@ -1052,7 +1095,7 @@ function translateQ7WorkStatusToV1State(rawStatus) {
  * Fixture reference: {"status":4,"quantity":87,"fault":0,...}
  * @param {any} data
  * @param {string} [family] one of B01_FAMILY; Q7 when not given
- * @returns {{state?: number, error_code: number, charge_status?: number, dry_status?: number, battery?: number, fan_power?: number, matter_clean_type?: number}}
+ * @returns {{state?: number, error_code: number, charge_status?: number, dry_status?: number, battery?: number, fan_power?: number, matter_clean_type?: number, clean_repeat?: number, clean_path_preference?: number}}
  */
 function mapStatusToV1(data, family = B01_FAMILY.Q7) {
   const source = data && typeof data === "object" ? data : {};
@@ -1060,7 +1103,7 @@ function mapStatusToV1(data, family = B01_FAMILY.Q7) {
   const rawStatus = Number(source.status);
   const mappedState = B01_STATUS_TO_V1_STATE[rawStatus];
 
-  /** @type {{state?: number, error_code: number, charge_status?: number, dry_status?: number, battery?: number, fan_power?: number, matter_clean_type?: number}} */
+  /** @type {{state?: number, error_code: number, charge_status?: number, dry_status?: number, battery?: number, fan_power?: number, matter_clean_type?: number, clean_repeat?: number, clean_path_preference?: number}} */
   const v1 = {
     // The Q7 fault field is a separate diagnostic channel: informational
     // codes (e.g. 407 "cleaning in progress / scheduled cleanup ignored")
@@ -1107,6 +1150,20 @@ function mapStatusToV1(data, family = B01_FAMILY.Q7) {
     v1.matter_clean_type = matterCleanType;
   }
 
+  // Passes and route, under their own names: v1 robots have no robot-wide
+  // equivalent (their repeat count rides on each segment clean), so there is
+  // no v1 field to borrow.
+  if (family === B01_FAMILY.Q7) {
+    const repeat = binaryPreference(source.repeat_state);
+    if (repeat !== undefined) {
+      v1.clean_repeat = repeat;
+    }
+    const path = binaryPreference(source.clean_path_preference);
+    if (path !== undefined) {
+      v1.clean_path_preference = path;
+    }
+  }
+
   return v1;
 }
 
@@ -1124,6 +1181,8 @@ module.exports = {
   findCurrentMapId,
   MATTER_TO_Q7_CLEAN_TYPE,
   Q7_CLEAN_TYPE_TO_MATTER,
+  Q7_CLEAN_REPEAT,
+  Q7_CLEAN_PATH,
   B01_PROTOCOL_VERSION,
   B01_STATUS_PROPS,
   B01_STATUS_TO_V1_STATE,

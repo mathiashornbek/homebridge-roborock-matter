@@ -324,6 +324,12 @@
           ]
         }
       },
+      "enableQ7CleanPreferenceSwitches": {
+        "title": "Add Home App Switches for Two Passes and Deep+ (2025 Q7 Series)",
+        "description": "For the 2025 Q7 series only (roborock.vacuum.sc01 and sc05, such as the Q7 M5; not the older Q7 Max). Publishes one \"<robot> Cleaning Settings\" accessory per robot, holding two switches: \"Two Passes\" cleans every area twice while it is on, and \"Deep+\" makes the robot lay tighter, overlapping lines. THESE ARE THE ROBOT'S OWN SETTINGS, not settings for one clean: a switch changes the setting in the Roborock app too, and it applies to every clean, however it is started, until it is changed back. A change made in the Roborock app shows on the switch after the next status read. Off by default, because turning it on adds an accessory to your Home app. It needs the same child-bridge pairing as the action switches above.",
+        "type": "boolean",
+        "default": false
+      },
       "cloudOnlyMode": {
         "title": "Use Roborock Cloud Only",
         "description": "Disables local LAN discovery and local TCP commands for this plugin, routing commands and status polling through Roborock cloud when available. Useful when local LAN connections appear connected but consistently time out. Restart the Roborock child bridge after changing this setting.",

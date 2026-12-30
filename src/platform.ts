@@ -17,6 +17,14 @@ import RoborockActionSwitchAccessory, {
   getActionSwitchDefinition,
   isActionSwitchAccessory,
 } from "./action_switch_accessory";
+import RoborockSettingSwitchAccessory, {
+  SETTINGS_ACCESSORY_SUFFIX,
+  SETTING_SWITCH_DEFINITIONS,
+  SETTING_SWITCH_KIND,
+  SettingSwitchContext,
+  isSettingSwitchAccessory,
+  settingsAccessoryUuidSeed,
+} from "./setting_switch_accessory";
 import RoborockStateSensorAccessory, {
   STATE_SENSOR_KIND,
   StateSensorContext,
@@ -117,6 +125,11 @@ export default class RoborockPlatform implements DynamicPlatformPlugin {
   /** Optional HAP action switches, keyed `<duid>:<action>`. */
   private readonly actionSwitches: Map<string, RoborockActionSwitchAccessory> =
     new Map();
+  /** Optional HAP settings accessories (Q7), keyed by vacuum duid. */
+  private readonly settingSwitches: Map<
+    string,
+    RoborockSettingSwitchAccessory
+  > = new Map();
   /** Optional read-only HAP state sensors, keyed `<duid>:<sensor>`. */
   private readonly stateSensors: Map<string, RoborockStateSensorAccessory> =
     new Map();
@@ -281,6 +294,10 @@ export default class RoborockPlatform implements DynamicPlatformPlugin {
 
       for (const stateSensor of this.stateSensors.values()) {
         step("state sensor dispose", () => stateSensor.dispose());
+      }
+
+      for (const settingSwitch of this.settingSwitches.values()) {
+        step("setting switch dispose", () => settingSwitch.dispose());
       }
 
       for (const schedule of this.hapScheduleAccessories.values()) {
@@ -640,6 +657,7 @@ export default class RoborockPlatform implements DynamicPlatformPlugin {
       this.syncHapSchedules(knownDevices);
       this.syncActionSwitches(knownDevices);
       this.syncStateSensors(knownDevices);
+      this.syncSettingSwitches(knownDevices);
       // After both syncs, so the count is the total a user has to find in
       // Apple Home rather than one kind's share of it.
       this.logHapPairingHint();
@@ -1128,6 +1146,7 @@ export default class RoborockPlatform implements DynamicPlatformPlugin {
     return (
       isActionSwitchAccessory(accessory) ||
       isStateSensorAccessory(accessory) ||
+      isSettingSwitchAccessory(accessory) ||
       isHapScheduleAccessory(accessory) ||
       isHapRoutineAccessory(accessory)
     );
@@ -1556,6 +1575,11 @@ export default class RoborockPlatform implements DynamicPlatformPlugin {
         `${this.actionSwitches.size} switch${this.actionSwitches.size === 1 ? "" : "es"}`
       );
     }
+    if (this.settingSwitches.size > 0) {
+      parts.push(
+        `${this.settingSwitches.size} settings accessor${this.settingSwitches.size === 1 ? "y" : "ies"}`
+      );
+    }
     if (this.stateSensors.size > 0) {
       parts.push(
         `${this.stateSensors.size} sensor${this.stateSensors.size === 1 ? "" : "s"}`
@@ -1671,6 +1695,150 @@ export default class RoborockPlatform implements DynamicPlatformPlugin {
     if (isNew) {
       this.log.info(
         `Adding the '${name}' switch — one press ${definition.summary}.`
+      );
+      this.api.registerPlatformAccessories(
+        HAP_PLUGIN_IDENTIFIER,
+        PLATFORM_NAME,
+        [accessory]
+      );
+    } else if (renamed) {
+      this.api.updatePlatformAccessories([accessory]);
+    }
+  }
+
+  /**
+   * Bring the Q7 settings accessory ("Cleaning Settings": Two Passes and
+   * Deep+) in line with the config and the account. One accessory per
+   * robot, holding one switch per setting.
+   *
+   * Off unless enabled, like every other HAP accessory here: this adds an
+   * accessory to somebody's Home app. Only robots that have the preferences
+   * get one (Q7 family), so a mixed account sees no dead switches on its
+   * other robots.
+   */
+  private syncSettingSwitches(devices: any[]): void {
+    const enabled =
+      this.platformConfig.enableQ7CleanPreferenceSwitches === true;
+    const mine = this.accessories.filter((accessory) =>
+      isSettingSwitchAccessory(accessory)
+    );
+
+    if (!enabled && mine.length === 0) {
+      return;
+    }
+
+    const wanted = new Map<string, string>();
+    if (enabled) {
+      for (const device of devices) {
+        const duid = String(device?.duid ?? "");
+        if (!duid || !this.roborockAPI?.supportsQ7CleanPreferences?.(duid)) {
+          continue;
+        }
+        wanted.set(duid, this.getVacuumDisplayName(duid, device));
+      }
+    }
+
+    // Same rule as the sensors: an empty device list is more often a cloud
+    // failure than an emptied account, so an accessory is only removed on the
+    // cloud's word when the cloud said something.
+    const accountIsTrustworthy = devices.length > 0;
+    const obsolete = mine.filter((accessory) => {
+      const duid = (accessory.context as Partial<SettingSwitchContext>)?.duid;
+      if (typeof duid === "string" && wanted.has(duid)) {
+        return false;
+      }
+      return !enabled || accountIsTrustworthy;
+    });
+
+    if (obsolete.length > 0) {
+      this.removeSettingSwitches(obsolete);
+    }
+
+    for (const [duid, vacuumName] of wanted) {
+      const existing = this.settingSwitches.get(duid);
+      if (existing) {
+        existing.updateIdentity(vacuumName);
+        continue;
+      }
+
+      this.addSettingSwitch(duid, vacuumName);
+    }
+
+    for (const duid of wanted.keys()) {
+      this.refreshSettingSwitchesForRobot(duid);
+    }
+  }
+
+  /** Push the robot's reported preferences into its settings accessory. */
+  refreshSettingSwitchesForRobot(duid: string): void {
+    const settings = this.settingSwitches.get(duid);
+    if (!settings) {
+      return;
+    }
+
+    for (const setting of settings.settings) {
+      const value = this.roborockAPI?.getQ7CleanPreference?.(duid, setting);
+      settings.refresh(setting, typeof value === "boolean" ? value : null);
+    }
+  }
+
+  private removeSettingSwitches(accessories: PlatformAccessory[]): void {
+    for (const accessory of accessories) {
+      const context = accessory.context as Partial<SettingSwitchContext>;
+      this.log.info(
+        `Removing '${accessory.displayName}'; it is no longer enabled or its robot is gone.`
+      );
+
+      const duid = context?.duid;
+      if (typeof duid === "string") {
+        this.settingSwitches.get(duid)?.dispose();
+        this.settingSwitches.delete(duid);
+      }
+
+      const index = this.accessories.indexOf(accessory);
+      if (index >= 0) {
+        this.accessories.splice(index, 1);
+      }
+    }
+
+    this.api.unregisterPlatformAccessories(
+      HAP_PLUGIN_IDENTIFIER,
+      PLATFORM_NAME,
+      accessories
+    );
+  }
+
+  private addSettingSwitch(duid: string, vacuumName: string): void {
+    const name = hapName(
+      vacuumName,
+      "Roborock Vacuum",
+      SETTINGS_ACCESSORY_SUFFIX
+    );
+    const uuid = this.api.hap.uuid.generate(settingsAccessoryUuidSeed(duid));
+    const context: SettingSwitchContext = {
+      duid,
+      kind: SETTING_SWITCH_KIND,
+    };
+
+    let accessory = this.accessories.find((cached) => cached.UUID === uuid);
+    const isNew = !accessory;
+
+    if (!accessory) {
+      accessory = new this.api.platformAccessory(name, uuid);
+      this.accessories.push(accessory);
+    }
+
+    const renamed = !isNew && accessory.displayName !== name;
+    accessory.displayName = name;
+    // Merge, so the cached last values survive (see the accessory's `values`).
+    accessory.context = { ...(accessory.context ?? {}), ...context };
+
+    const settings = new RoborockSettingSwitchAccessory(this, accessory, duid);
+    this.settingSwitches.set(duid, settings);
+
+    if (isNew) {
+      this.log.info(
+        `Adding '${name}' — ${SETTING_SWITCH_DEFINITIONS.map((definition) => definition.summary).join("; ")}. Both are robot-wide, like the Roborock app's own settings.`
       );
       this.api.registerPlatformAccessories(
         HAP_PLUGIN_IDENTIFIER,
@@ -1923,7 +2091,10 @@ export default class RoborockPlatform implements DynamicPlatformPlugin {
     // Attached once, for the vacuum's whole life: this is the only place a
     // vacuum is constructed and they are never replaced. Costs nothing when no
     // state sensors are configured, because the refresh returns immediately.
-    vacuum.setStateListener(() => this.refreshStateSensorsForRobot(duid));
+    vacuum.setStateListener(() => {
+      this.refreshStateSensorsForRobot(duid);
+      this.refreshSettingSwitchesForRobot(duid);
+    });
     return vacuum;
   }
 

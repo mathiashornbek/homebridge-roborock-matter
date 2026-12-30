@@ -52,6 +52,9 @@ const elements = {
   ),
   homeKitActionSchedules: document.getElementById("homekit-action-schedules"),
   homeKitActionRoutines: document.getElementById("homekit-action-routines"),
+  enableQ7CleanPreferenceSwitches: document.getElementById(
+    "enable-q7-clean-preference-switches"
+  ),
   matterChargedBatteryThreshold: document.getElementById(
     "matter-charged-battery-threshold"
   ),
@@ -263,6 +266,11 @@ async function loadConfig() {
     if (elements.enableHomeKitStateSensors) {
       elements.enableHomeKitStateSensors.checked = Boolean(
         config.enableHomeKitStateSensors
+      );
+    }
+    if (elements.enableQ7CleanPreferenceSwitches) {
+      elements.enableQ7CleanPreferenceSwitches.checked = Boolean(
+        config.enableQ7CleanPreferenceSwitches
       );
     }
     applyActionSwitchSelection(readActionSwitchSelection(config));
@@ -570,6 +578,10 @@ async function describeEnabledMatterFeatures() {
       `homeKitStateSensors(${readStateSensorSelection(config).join("+") || "none"})`,
       config.enableHomeKitStateSensors === true,
     ],
+    [
+      "q7CleanPreferenceSwitches",
+      config.enableQ7CleanPreferenceSwitches === true,
+    ],
   ]
     .filter(([, on]) => on)
     .map(([name]) => name);
@@ -600,6 +612,10 @@ function hasUnsavedMatterFeatureEdits(config) {
     [
       elements.homeKitActionRoutines,
       config.enableHomeKitRoutineSwitches === true,
+    ],
+    [
+      elements.enableQ7CleanPreferenceSwitches,
+      config.enableQ7CleanPreferenceSwitches === true,
     ],
   ];
 
@@ -991,11 +1007,17 @@ function syncActionSwitchAvailability() {
     elements.homeKitStateSensorStates.classList.toggle("disabled", !sensorsOn);
   }
   // The pairing steps are noise until a feature is on, and the single most
-  // important thing on the page the moment one is. Either feature puts the
+  // important thing on the page the moment one is. Every one of them puts the
   // user in the same situation — HAP accessories on a bridge they may never
-  // have paired — so the callout follows both, not just the switches.
+  // have paired — so the callout follows them all, not just the switches.
   if (elements.homeKitSwitchPairing) {
-    elements.homeKitSwitchPairing.classList.toggle("hidden", !on && !sensorsOn);
+    const settingsOn = Boolean(
+      elements.enableQ7CleanPreferenceSwitches?.checked
+    );
+    elements.homeKitSwitchPairing.classList.toggle(
+      "hidden",
+      !on && !sensorsOn && !settingsOn
+    );
   }
   ACTION_SWITCH_KEYS.forEach((key) => {
     const element = ACTION_SWITCH_ELEMENTS[key]();
@@ -1151,6 +1173,9 @@ function getFormValues() {
     ),
     enableHomeKitRoutineSwitches: Boolean(
       elements.homeKitActionRoutines?.checked
+    ),
+    enableQ7CleanPreferenceSwitches: Boolean(
+      elements.enableQ7CleanPreferenceSwitches?.checked
     ),
     matterChargedBatteryThreshold: getMatterChargedBatteryThreshold(),
     preferCloudForMatterCommands: getPreferCloudForMatterCommands(),
@@ -2462,6 +2487,10 @@ function init() {
       syncActionSwitchAvailability();
     });
   }
+  elements.enableQ7CleanPreferenceSwitches?.addEventListener(
+    "change",
+    syncActionSwitchAvailability
+  );
   elements.login.addEventListener("click", login);
   elements.send2fa.addEventListener("click", sendTwoFactorEmail);
   elements.verify2fa.addEventListener("click", verifyTwoFactorCode);

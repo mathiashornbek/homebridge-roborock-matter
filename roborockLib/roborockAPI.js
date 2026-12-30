@@ -3306,6 +3306,93 @@ class Roborock {
     }
   }
 
+  /**
+   * Whether the robot has the Q7 cleaning preferences: "Passes" (clean each
+   * area once or twice) and "Route" (balanced or deep). Q7 family only. The
+   * Q10 speaks another dialect, and v1 robots set their repeat per segment
+   * clean rather than as a robot-wide default.
+   * @param {string} duid
+   * @returns {boolean}
+   */
+  supportsQ7CleanPreferences(duid) {
+    return (
+      this.isB01Device(duid) &&
+      this.b01Family(duid) === b01Q7Adapter.B01_FAMILY.Q7
+    );
+  }
+
+  /**
+   * Set one Q7 cleaning preference on the robot, as the Roborock app does:
+   * a robot-wide default that every later clean uses until it is changed
+   * again. Resolves once the robot acknowledged the write; throws otherwise.
+   *
+   * @param {string} duid
+   * @param {"cleanRepeat" | "cleanPath"} preference
+   * @param {boolean} enabled true for two passes / Deep+ (tighter, overlapping passes)
+   * @param {object} [options] command options, forwarded
+   */
+  async setQ7CleanPreference(duid, preference, enabled, options = {}) {
+    if (!this.supportsQ7CleanPreferences(duid)) {
+      throw new Error(
+        `${this.describeDevice(duid)} has no Q7 cleaning preferences.`
+      );
+    }
+
+    const command =
+      preference === "cleanRepeat"
+        ? "set_clean_repeat"
+        : preference === "cleanPath"
+          ? "set_clean_path_preference"
+          : null;
+    if (!command) {
+      throw new Error(`Unknown Q7 cleaning preference: ${preference}`);
+    }
+    const field =
+      preference === "cleanRepeat" ? "clean_repeat" : "clean_path_preference";
+    const value = enabled ? 1 : 0;
+
+    // runMatterSettingCommand only warns and returns when the connection is
+    // still starting, and the caller would then record a write that was
+    // never sent: the switch would show the new value, the robot the old.
+    if (!this.isInited()) {
+      throw new Error(
+        `The Roborock connection for ${this.describeDevice(duid)} has not finished starting up, so the setting was not sent.`
+      );
+    }
+
+    // Wrapped in an array for the same reason as set_clean_type: a bare 0 is
+    // falsy, and vacuum.command would send it as an empty parameter list.
+    await this.runMatterSettingCommand(duid, command, [value], {
+      ...options,
+      throwOnError: true,
+    });
+
+    // The robot acknowledged it: remember the value now so a read in the
+    // next few seconds does not answer with the old one, then ask for a
+    // fresh status so the poll confirms it from the robot's own word.
+    this.rememberB01LiveStatus(duid, { [field]: value });
+    void Promise.resolve()
+      .then(() => this.refreshB01Status(duid, { force: true }))
+      .catch(() => undefined);
+  }
+
+  /**
+   * The robot's last reported Q7 cleaning preference, or null when it has
+   * not reported one.
+   * @param {string} duid
+   * @param {"cleanRepeat" | "cleanPath"} preference
+   * @returns {boolean | null}
+   */
+  getQ7CleanPreference(duid, preference) {
+    const status = this._b01StatusState?.get(duid)?.lastV1Status;
+    // Read from the B01 status cache only: these two fields exist nowhere
+    // else, so the v1 fallbacks of getLastKnownLiveStatus have nothing to add.
+    const field =
+      preference === "cleanRepeat" ? "clean_repeat" : "clean_path_preference";
+    const value = status?.[field];
+    return value === 0 || value === 1 ? value === 1 : null;
+  }
+
   async runMatterSettingCommand(duid, command, value, options = {}) {
     if (!this.isInited()) {
       this.log.warn(

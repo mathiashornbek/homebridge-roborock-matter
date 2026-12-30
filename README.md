@@ -88,6 +88,7 @@ The plugin fills both gaps with optional extras, as plain HomeKit accessories:
 - **Sensors.** Read-only contact sensors: `Vicky Docked`, `Vicky Cleaning`, `Vicky Water Tank Empty`, `Vicky Dirty Water Tank Full`, `Vicky Cleaning Fluid Empty` and `Vicky Charging Problem`. Apple Home accepts a contact sensor where it refuses a vacuum, so "when the robot leaves its dock, turn on the hall light" becomes possible. Not docked and not cleaning usually means the robot is stuck somewhere. A sensor reads Closed while its state is true.
 - **Schedule switches.** Turn the schedules you made in the Roborock app on and off, for example while you are on holiday. Days, times and rooms stay in the Roborock app.
 - **Routine switches.** Run a Routine from the Roborock app, so "Hey Siri, turn on Deep Clean" works.
+- **Cleaning settings** (2025 Q7 series). One accessory per robot with two switches: `Two Passes` cleans every area twice, and `Deep+` lays tighter, overlapping lines. They change the setting in the Roborock app too, for every clean until it is changed back.
 
 All of them are off until you turn them on in the settings.
 
@@ -124,6 +125,7 @@ Everything can be set on the plugin's settings page. The most useful options:
 | `homeKitStateSensors`                   | `["docked"]` | Which sensors: `docked`, `cleaning`, `waterTankEmpty`, `dirtyWaterTankFull`, `cleaningFluidEmpty`, `chargingProblem` |
 | `enableHomeKitScheduleSwitches`         | `false`      | Add the schedule switches                                                                                            |
 | `enableHomeKitRoutineSwitches`          | `false`      | Add the Routine switches                                                                                             |
+| `enableQ7CleanPreferenceSwitches`       | `false`      | Add the Two Passes and Deep+ switches (2025 Q7 series)                                                               |
 | `cloudOnlyMode`                         | `false`      | Use only the Roborock cloud, never your local network                                                                |
 | `enableLocalServerFastRefresh`          | `false`      | Faster status and live maps for a self-hosted server ([details](./docs/local-server-fast-refresh.md))                |
 | `skipDevices`                           |              | Robots the plugin should leave alone                                                                                 |
