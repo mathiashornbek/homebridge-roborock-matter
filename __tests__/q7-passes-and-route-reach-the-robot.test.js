@@ -663,6 +663,19 @@ describe("the switches inside it", () => {
     });
   });
 
+  test("the log says what on means, and does not say it for off", async () => {
+    const { platform, accessory } = createSettings();
+    const on = onOf(accessory, "Deep+");
+    await on.setHandler(true);
+    await on.setHandler(false);
+
+    const lines = platform.log.info.mock.calls.map(([line]) => line);
+    expect(lines).toContainEqual(
+      expect.stringMatching(/Deep\+ turned on, for every clean until/)
+    );
+    expect(lines).toContainEqual(expect.stringMatching(/Deep\+ turned off\.$/));
+  });
+
   test("a tap before the robot is set up is refused", async () => {
     const { platform, accessory } = createSettings();
     platform.roborockAPI.supportsQ7CleanPreferences = () => false;

@@ -403,7 +403,9 @@ export default class RoborockSettingSwitchAccessory {
 
     this.remember(definition.key, enabled);
     this.platform.log.info(
-      `${label} turned ${enabled ? "on" : "off"}; the robot uses it for every clean from now on.`
+      enabled
+        ? `${label} turned on, for every clean until it is turned off again.`
+        : `${label} turned off.`
     );
     return true;
   }
