@@ -66,6 +66,14 @@ export function isHomeKitStateSensorKey(
 }
 
 /**
+ * The Q7 cleaning preferences the optional HAP setting switches hold: the
+ * Roborock app's "Passes" (once / twice) and "Route" (standard / deep).
+ */
+export const Q7_CLEAN_PREFERENCE_KEYS = ["cleanRepeat", "cleanPath"] as const;
+
+export type Q7CleanPreferenceKey = (typeof Q7_CLEAN_PREFERENCE_KEYS)[number];
+
+/**
  * The clean modes a user may leave out of the list Apple Home is offered
  * (`matterHiddenCleanModes`).
  *
@@ -133,6 +141,7 @@ export interface RoborockPlatformConfig extends PlatformConfig {
   homeKitActionSwitches?: string[];
   enableHomeKitStateSensors?: boolean;
   homeKitStateSensors?: string[];
+  enableQ7CleanPreferenceSwitches?: boolean;
   enableHomeKitScheduleSwitches?: boolean;
   enableHomeKitRoutineSwitches?: boolean;
 }

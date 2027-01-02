@@ -69,7 +69,7 @@ const ROUTINE_SERVICE_PREFIX = "roborock-routine-";
 const ROUTINE_SWITCH_AUTO_RESET_MS = 1500;
 
 /** Register the optional name only when it is not already available. */
-function configuredNameCharacteristic(
+export function configuredNameCharacteristic(
   service: ReturnType<PlatformAccessory["addService"]>,
   platform: RoborockPlatform
 ) {
